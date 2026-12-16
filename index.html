@@ -201,7 +201,8 @@ td{border-bottom:1px solid var(--line);padding:9px 8px;text-align:center;height:
 .bdg{display:flex;align-items:center;gap:3px}
 .wd{display:inline-block;width:8px;height:8px;border-radius:50%;border:2px solid var(--red);background:var(--card);flex:none}
 .day.sel .wd{border-color:#fff;background:transparent}
-.capbtn{flex:none;width:40px;height:36px;display:flex;align-items:center;justify-content:center;padding:0!important;margin-left:auto}
+.capbtn{flex:none;height:36px;display:flex;align-items:center;justify-content:center;gap:5px;padding:0 11px!important;margin-left:auto}
+#lockT{white-space:pre-line;line-height:1.4}
 .capview{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px}
 .capin{background:var(--card);border-radius:16px;padding:12px;max-width:440px;width:100%;max-height:92vh;overflow:auto}
 .caph{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
@@ -266,7 +267,7 @@ td{border-bottom:1px solid var(--line);padding:9px 8px;text-align:center;height:
     </div>
     <div class="date-t" id="dateT"></div>
     <div class="state" id="stateP"></div>
-    <div class="lockbar" id="lockBar" hidden><span id="lockT"></span><button class="capbtn" id="capBtn" aria-label="보고서 이미지로 저장" title="이미지로 저장"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/></svg></button><button id="unlockBtn">마감 해제</button></div>
+    <div class="lockbar" id="lockBar" hidden><span id="lockT"></span><button class="capbtn" id="capBtn" aria-label="보고서 이미지 공유" title="공유"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3"/><path d="M7.5 7.5 12 3l4.5 4.5"/><path d="M8 11H6a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-2"/></svg><span>공유</span></button><button id="unlockBtn">마감 해제</button></div>
 
     <div class="card today-card">
       <div class="sec-t"><h2>[ 당일 ]</h2><small id="dayCnt"></small></div>
@@ -539,7 +540,7 @@ function renderDay(){
   var es=dayEntries(k,selD).sort(function(a,b){return(a.ts||0)-(b.ts||0)}),s=stat(es),c=consultOf(k,selD);
   $("stateP").innerHTML=closed?'<span class="pill done">마감 완료</span>':((es.length||c)?'<span class="pill draft">입력 중 · 저장 전</span>':'<span class="pill none">기록 없음</span>');
   $("lockBar").hidden=!closed;
-  if(closed)$("lockT").textContent="🔒 "+(dd.closedAt?hm(dd.closedAt)+"에 ":"")+"마감됨 · 수정하려면 해제하세요";
+  if(closed)$("lockT").textContent="🔒 "+(dd.closedAt?hm(dd.closedAt)+"에 ":"")+"마감됨\n수정하려면 해제하세요";
   $("vDay").classList.toggle("locked",closed||readOnly);
   $("cVal").textContent=c;
   setRows("d",s);
@@ -866,8 +867,13 @@ $("capBtn").onclick=function(){
     $("capShare").hidden=!window.GAS;
     $("capNote").textContent=msg||(canShareFile(capFile)?"아래 버튼으로 공유하거나 '이미지 저장'을 누르세요. 이미지를 길게 눌러도 돼요.":"이미지를 길게 눌러 저장하거나 공유할 수 있어요.");
     $("capView").hidden=false}
-  /* 깃허브 버전: 바로 미리보기를 띄우고, 버튼으로 공유/저장 */
-  if(window.GAS){preview();return}
+  /* 깃허브 버전: 누르자마자 휴대폰 공유 창(메시지·카톡·이미지 저장)을 열어요 */
+  if(window.GAS){
+    var f=null;try{f=new File([blob],name,{type:"image/png"})}catch(e){}
+    if(canShareFile(f)){
+      navigator.share({files:[f]}).catch(function(e){if(e&&e.name==="AbortError")return;preview()});
+      return}
+    preview();return}
   var p=window.claude&&window.claude.use?window.claude.use("downloads"):Promise.resolve(null);
   p.then(function(dl){
     if(!dl){preview();return}
