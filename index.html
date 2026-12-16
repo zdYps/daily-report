@@ -206,7 +206,9 @@ td{border-bottom:1px solid var(--line);padding:9px 8px;text-align:center;height:
 .capin{background:var(--card);border-radius:16px;padding:12px;max-width:440px;width:100%;max-height:92vh;overflow:auto}
 .caph{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
 .caph button{border:none;background:transparent;font-size:18px;color:var(--sub);width:40px;height:40px}
-.capin img{width:100%;border-radius:10px;display:block;-webkit-touch-callout:default}
+.capin img{width:100%;max-height:calc(92vh - 170px);object-fit:contain;border-radius:10px;display:block;-webkit-touch-callout:default}
+.capshare{display:block;width:100%;margin-top:10px}
+.capshare[hidden]{display:none}
 .toast{position:fixed;left:50%;bottom:calc(40px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--text);color:var(--card);padding:10px 16px;border-radius:999px;font-size:13px;z-index:20;opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap}
 .toast.on{opacity:1}
 </style>
@@ -362,6 +364,7 @@ td{border-bottom:1px solid var(--line);padding:9px 8px;text-align:center;height:
     <div class="caph"><b>보고서 이미지</b><button id="capClose" aria-label="닫기">✕</button></div>
     <img id="capImg" alt="일마감 보고서 이미지">
     <div class="note" id="capNote">이미지를 길게 눌러 저장하거나 공유할 수 있어요.</div>
+    <button class="btn p capshare" id="capShare" hidden>공유 / 이미지 저장</button>
   </div>
 </div>
 <div class="toast" id="toast"></div>
@@ -846,18 +849,35 @@ function drawReport(){
   layout(true);
   return cv;
 }
+var capFile=null,capName="",capUrl="";
+function dataUrlToBlob(u){var b=atob(u.split(",")[1]),n=b.length,a=new Uint8Array(n);for(var i=0;i<n;i++)a[i]=b.charCodeAt(i);return new Blob([a],{type:"image/png"})}
+function canShareFile(f){try{return!!(f&&navigator.share&&navigator.canShare&&navigator.canShare({files:[f]}))}catch(e){return false}}
+function anchorSave(blob,name){try{var u=URL.createObjectURL(blob),a=document.createElement("a");a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u)},60000)}catch(e){}}
 $("capBtn").onclick=function(){
   var cv;try{cv=drawReport()}catch(e){toast("이미지를 만들지 못했어요");return}
   var name="일마감_"+view.y+"-"+pad(view.m)+"-"+pad(selD)+".png";
-  function preview(msg){$("capImg").src=cv.toDataURL("image/png");$("capNote").textContent=msg||"이미지를 길게 눌러 저장하거나 공유할 수 있어요.";$("capView").hidden=false}
-  cv.toBlob(function(blob){
-    if(!blob){preview();return}
-    var p=window.claude&&window.claude.use?window.claude.use("downloads"):Promise.resolve(null);
-    p.then(function(dl){
-      if(!dl){if(window.GAS){try{var a=document.createElement("a");a.href=window.URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove()}catch(e){}}preview();return}
-      dl.save({filename:name,data:blob}).then(function(){toast("이미지를 저장했어요")},function(e){if(e&&e.code==="declined")return;preview("저장하지 못했어요. 이미지를 길게 눌러 저장해 주세요.")});
-    },function(){preview()});
-  },"image/png");
+  var url;try{url=cv.toDataURL("image/png")}catch(e){toast("이미지를 만들지 못했어요");return}
+  var blob=dataUrlToBlob(url);
+  function preview(msg){
+    if(capUrl)URL.revokeObjectURL(capUrl);
+    capUrl=URL.createObjectURL(blob);capName=name;
+    try{capFile=new File([blob],name,{type:"image/png"})}catch(e){capFile=null}
+    var img=$("capImg");img.onerror=function(){img.onerror=null;img.src=url};img.src=capUrl;
+    $("capShare").hidden=!window.GAS;
+    $("capNote").textContent=msg||(canShareFile(capFile)?"아래 버튼으로 공유하거나 '이미지 저장'을 누르세요. 이미지를 길게 눌러도 돼요.":"이미지를 길게 눌러 저장하거나 공유할 수 있어요.");
+    $("capView").hidden=false}
+  /* 깃허브 버전: 바로 미리보기를 띄우고, 버튼으로 공유/저장 */
+  if(window.GAS){preview();return}
+  var p=window.claude&&window.claude.use?window.claude.use("downloads"):Promise.resolve(null);
+  p.then(function(dl){
+    if(!dl){preview();return}
+    dl.save({filename:name,data:blob}).then(function(){toast("이미지를 저장했어요")},function(e){if(e&&e.code==="declined")return;preview("저장하지 못했어요. 이미지를 길게 눌러 저장해 주세요.")});
+  },function(){preview()});
+};
+$("capShare").onclick=function(){
+  if(!capUrl)return;
+  if(canShareFile(capFile)){navigator.share({files:[capFile]}).catch(function(e){if(e&&e.name==="AbortError")return;toast("공유하지 못했어요. 이미지를 길게 눌러 저장해 주세요.")});return}
+  fetch(capUrl).then(function(r){return r.blob()}).then(function(b){anchorSave(b,capName);toast("이미지를 내려받았어요")},function(){toast("이미지를 길게 눌러 저장해 주세요.")});
 };
 $("capClose").onclick=function(){$("capView").hidden=true};
 $("capView").addEventListener("click",function(ev){if(ev.target===this)this.hidden=true});
