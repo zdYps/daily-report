@@ -3,6 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="apple-touch-icon" href="icon.png?v=1">
+<link rel="icon" type="image/png" href="icon.png?v=1">
+<meta name="apple-mobile-web-app-title" content="일마감보고서">
 <title>일마감보고서</title>
 <meta name="claude:search" content="휴대폰 매장의 일일 마감 보고서. 달력에서 날짜를 눌러 신규·기변·유선 개통 건과 마진을 입력하면 당일 합계와 당월 누적이 자동으로 계산됩니다. 당일 소진 기기목록과 보고서 텍스트 복사를 지원하는 모바일용 일마감 기록장입니다.">
 <style>
@@ -168,13 +171,16 @@ td{border-bottom:1px solid var(--line);padding:9px 8px;text-align:center;height:
 .day .c.none{background:var(--red);color:#fff;min-width:0;width:17px;height:17px;line-height:17px;padding:0;border-radius:50%;font-size:10px}
 .day.sel .c.done{background:#fff;color:var(--pri)}
 .hint{font-size:12px;color:var(--sub);margin-top:8px}
-.dtop{display:flex;justify-content:space-between;align-items:center;margin:2px 0 4px}
+.dtop{display:flex;justify-content:space-between;align-items:center;margin:2px 0 4px;gap:6px;position:relative}
+.offbtn{margin-left:6px;vertical-align:middle;border:1px solid var(--line);background:#fff;color:var(--sub);font-size:12.5px;font-weight:600;border-radius:999px;padding:4px 12px;line-height:normal;white-space:nowrap}
+.state .pill{vertical-align:middle}
+.state{min-height:28px}
 .back{border:none;background:transparent;color:var(--pri);font-weight:700;font-size:16px;padding:8px 4px}
 .dnav{display:flex;gap:6px}
 .state{text-align:center;margin:-4px 0 12px}
 .pill{display:inline-block;font-size:12.5px;font-weight:700;border-radius:999px;padding:5px 12px}
 .pill.done{background:var(--pri);color:#fff}.pill.draft{background:var(--warm);color:var(--warm-t)}.pill.none{background:var(--line);color:var(--sub)}
-.lockbar{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--pri-bg);color:var(--pri);border-radius:14px;padding:10px 12px;margin-bottom:12px;font-size:13.5px;font-weight:600}
+.lockbar{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--pri-bg);color:var(--pri);border-radius:14px;padding:12px;margin:4px 0 0;font-size:13.5px;font-weight:600}
 .lockbar button{flex:none;border:1px solid var(--pri);background:transparent;color:var(--pri);border-radius:10px;padding:8px 12px;font-weight:700;font-size:13px}
 .closebtn{width:100%;margin:4px 0 0;padding:16px;font-size:16px}
 .cfb{font-size:14px;line-height:1.6;color:var(--sub)}
@@ -206,7 +212,10 @@ td{border-bottom:1px solid var(--line);padding:9px 8px;text-align:center;height:
 .wd{display:inline-block;width:8px;height:8px;border-radius:50%;border:2px solid var(--red);background:var(--card);flex:none}
 .day.sel .wd{border-color:#fff;background:transparent}
 .capbtn{flex:none;height:36px;display:flex;align-items:center;justify-content:center;gap:5px;padding:0 11px!important;margin-left:auto}
-#lockT{white-space:pre-line;line-height:1.4}
+.lockt{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);text-align:center;font-size:12px;font-weight:600;color:var(--pri);white-space:nowrap;line-height:1.35}
+.lockt[hidden]{display:none}
+.stbtn{white-space:nowrap;display:inline-flex;align-items:center;gap:4px;vertical-align:middle;margin:0 6px;border:1px solid var(--pri);background:transparent;color:var(--pri);border-radius:999px;padding:4px 11px;font-size:12.5px;font-weight:700;line-height:normal}
+.stbtn[hidden]{display:none}
 .capview{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px}
 .capin{background:var(--card);border-radius:16px;padding:12px;max-width:440px;width:100%;max-height:92vh;overflow:auto}
 .caph{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
@@ -267,11 +276,11 @@ td{border-bottom:1px solid var(--line);padding:9px 8px;text-align:center;height:
   <div id="vDay" hidden>
     <div class="dtop">
       <button class="back" id="backBtn">‹ 달력</button>
+      <span class="lockt" id="lockT" hidden></span>
       <div class="dnav"><button class="nav" id="dPrev" aria-label="전날">‹</button><button class="nav" id="dNext" aria-label="다음날">›</button></div>
     </div>
     <div class="date-t" id="dateT"></div>
-    <div class="state" id="stateP"></div>
-    <div class="lockbar" id="lockBar" hidden><span id="lockT"></span><button class="capbtn" id="capBtn" aria-label="보고서 이미지 공유" title="공유"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3"/><path d="M7.5 7.5 12 3l4.5 4.5"/><path d="M8 11H6a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-2"/></svg><span>공유</span></button><button id="unlockBtn">마감 해제</button></div>
+    <div class="state"><button class="stbtn" id="capBtn" aria-label="보고서 이미지 공유" title="공유" hidden><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3"/><path d="M7.5 7.5 12 3l4.5 4.5"/><path d="M8 11H6a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-2"/></svg>공유</button><span id="stateP"></span><button class="stbtn" id="unlockBtn" hidden>마감 해제</button></div>
 
     <div class="card today-card">
       <div class="sec-t"><h2>[ 당일 ]</h2><small id="dayCnt"></small></div>
@@ -305,7 +314,7 @@ td{border-bottom:1px solid var(--line);padding:9px 8px;text-align:center;height:
 
 
     <button class="btn p closebtn" id="closeBtn">저장 (마감)</button>
-    <div class="note" id="closeHint">저장하면 이 날의 수치가 확정되고 당월 누적에 반영돼요.</div>
+    <div class="note" id="closeHint" hidden></div>
   </div>
 </div>
 
@@ -540,8 +549,9 @@ function dayDoc(k,d){return(DAYS[k]&&DAYS[k][d])||null}
 function isClosed(k,d){var x=dayDoc(k,d);return!!(x&&x.closed)}
 /* 일요일 = 정기휴무. '영업함'을 누르거나 기록이 있으면 일반 날처럼 다뤄요 */
 function isSun(k,d){var a=String(k).split("-");return new Date(+a[0],+a[1]-1,+d).getDay()===0}
-function sunOff(k,d){if(!isSun(k,d)||!LOADED[k])return false;var x=dayDoc(k,d);if(x&&(x.open||x.closed))return false;return!(dayEntries(k,d).length||consultOf(k,d))}
-function sunEmpty(k,d){var x=dayDoc(k,d);return isSun(k,d)&&!!(x&&x.open)&&!x.closed&&!dayEntries(k,d).length&&!consultOf(k,d)}
+/* 휴무: 일요일(정기휴무, '영업함'으로 열기 전까지) 또는 직접 휴무로 지정한 날. 기록이 있으면 휴무가 아니에요 */
+function sunOff(k,d){if(!LOADED[k])return false;var x=dayDoc(k,d);if(x&&x.closed)return false;if(dayEntries(k,d).length||consultOf(k,d))return false;if(x&&x.off)return true;return isSun(k,d)&&!(x&&x.open)}
+function canOff(k,d){if(!LOADED[k]||sunOff(k,d))return false;var x=dayDoc(k,d);return!(x&&x.closed)&&!dayEntries(k,d).length&&!consultOf(k,d)}
 function keepOpen(k,d,o){if(isSun(k,d))o.open=true;return o}
 function dayEntries(k,d){return list(k).filter(function(e){return +e.d===d})}
 /* 마감한 날만, upTo일까지 */
@@ -586,9 +596,11 @@ function renderDay(){
   var k=curYM(),closed=isClosed(k,selD),dd=dayDoc(k,selD);
   $("dateT").textContent=dateLabel(view.y,view.m,selD);
   var es=dayEntries(k,selD).sort(function(a,b){return(a.ts||0)-(b.ts||0)}),s=stat(es),c=consultOf(k,selD);
-  $("stateP").innerHTML=closed?'<span class="pill done">마감 완료</span>':((es.length||c)?'<span class="pill draft">입력 중 · 저장 전</span>':sunOff(k,selD)?'<span class="pill none">일요일 정기휴무</span>':'<span class="pill none">기록 없음</span>')+(!readOnly&&sunOff(k,selD)?'<button class="sunback" id="sunOpen">이날 영업했어요 · 기록하기</button>':'')+(!readOnly&&sunEmpty(k,selD)?'<button class="sunback" id="sunBack">휴무로 되돌리기</button>':'');
-  $("lockBar").hidden=!closed;
-  if(closed)$("lockT").textContent="🔒 "+(dd.closedAt?hm(dd.closedAt)+"에 ":"")+"마감됨\n수정하려면 해제하세요";
+  var offD=sunOff(k,selD),sunD=isSun(k,selD);
+  $("stateP").innerHTML=(closed?'<span class="pill done">마감 완료</span>':(es.length||c)?'<span class="pill draft">입력 중 · 저장 전</span>':offD?'<span class="pill none">'+(sunD?"일요일 정기휴무":"휴무일")+'</span>':'<span class="pill none">기록 없음</span>')
+    +(readOnly?"":offD?'<button class="offbtn" id="sunOpen">영업으로 변경</button>':(canOff(k,selD)?'<button class="offbtn" id="dayOff">'+(sunD?"휴무로 되돌리기":"휴무 지정")+'</button>':""));
+  $("lockT").hidden=$("capBtn").hidden=$("unlockBtn").hidden=!closed;
+  if(closed)$("lockT").textContent="🔒 "+(dd.closedAt?hm(dd.closedAt)+"에 ":"")+"마감됨";
   $("vDay").classList.toggle("locked",closed||readOnly);
   $("cVal").textContent=c;
   setRows("d",s);
@@ -598,12 +610,12 @@ function renderDay(){
     var cls=(e.type==="신규"||e.type==="MNP")?"t1":e.type==="기변"?"t2":"t3";
     var title=e.etc?(e.model||"기타"):e.type==="유선"?(e.wire||"유선")+" · "+fmtP(wp(e))+"P":(e.model?e.model+(e.cap?" "+e.cap:""):usedLabel(e));if(e.etc)cls="t0";
     var sub=[e.type!=="유선"&&e.color?e.color:"",e.memo||""].filter(Boolean).join(" · ");
-    return '<div class="e"><span class="tg '+cls+'">'+esc(e.etc?"기타":e.type)+'</span><div class="m"'+(editable&&!e.etc?' data-edit="'+esc(e.id)+'"':'')+'><div>'+esc(title)+'</div>'+(sub?'<small>'+esc(sub)+'</small>':'')+'</div><span class="v">'+money(+e.margin||0)+'</span>'+(editable?'<button class="x" data-del="'+esc(e.id)+'" aria-label="삭제">✕</button>':'')+'</div>'}).join(""):'<div class="empty-t">'+(closed?"이 날은 개통 건 없이 마감됐어요.":"아직 입력된 개통 건이 없어요.")+'</div>';
+    return '<div class="e"><span class="tg '+cls+'">'+esc(e.etc?"기타":e.type)+'</span><div class="m"'+(editable&&!e.etc?' data-edit="'+esc(e.id)+'"':'')+'><div>'+esc(title)+'</div>'+(sub?'<small>'+esc(sub)+'</small>':'')+'</div><span class="v">'+money(+e.margin||0)+'</span>'+(editable?'<button class="x" data-del="'+esc(e.id)+'" aria-label="삭제">✕</button>':'')+'</div>'}).join(""):(closed?'<div class="empty-t">이 날은 개통 건 없이 마감됐어요.</div>':"");
   var ms=closedStat(k,selD);
-  $("monR").textContent=view.m+"월 1일 ~ "+selD+"일 · 마감 "+ms.days+"일";
+  var upTo=closed?selD:selD-1;$("monR").textContent=(upTo>=1?view.m+"월 1일 ~ "+upTo+"일":view.m+"월")+" · 마감 "+ms.days+"일";
   setRows("m",ms);
-  $("monHint").textContent=closed?"":"이 날은 아직 마감 전이라 당월 누적에 포함되지 않았어요.";$("monHint").hidden=closed;
-  $("closeBtn").hidden=closed||readOnly;$("closeHint").hidden=closed||readOnly;
+  $("monHint").textContent="";$("monHint").hidden=true;
+  $("closeBtn").hidden=closed||readOnly;$("closeHint").hidden=true;
   $("addBtn").hidden=!editable;
 }
 function renderAll(){if(mode==="cal")renderCal();else renderDay()}
@@ -834,14 +846,15 @@ function sunOpen(y,m,d,go){
 $("grid").addEventListener("click",function(ev){var b=ev.target.closest(".day");if(!b||!b.dataset.d)return;
   var y=view.y,m=view.m,d=+b.dataset.d;
   if(sunOff(curYM(),d)&&!readOnly&&db){
-    ask(m+"월 "+d+"일은 일요일 정기휴무예요","이날 매장을 열었다면 <b>영업함</b>을 눌러 기록을 시작하세요.","영업함 · 기록하기",function(){sunOpen(y,m,d,true)},"휴무");
+    ask(m+"월 "+d+"일은 "+(isSun(curYM(),d)?"일요일 정기휴무예요":"휴무로 지정한 날이에요"),"이날 매장을 열었다면 <b>영업함</b>을 눌러 기록을 시작하세요.","영업함 · 기록하기",function(){sunOpen(y,m,d,true)},"휴무");
     return}
   openDay(y,m,d)});
-$("stateP").addEventListener("click",function(ev){
+function offClick(ev){
   if(!db||readOnly)return;
   if(ev.target.id==="sunOpen")sunOpen(view.y,view.m,selD,false);
-  else if(ev.target.id==="sunBack"){var k=curYM(),d=selD;dayRef(k,d).set({consult:0,closed:false,ts:Date.now()}).then(function(){toast("휴무로 되돌렸어요")},writeErr)}
-});
+  else if(ev.target.id==="dayOff"){var k=curYM(),d=selD,sn=isSun(k,d),o={consult:0,closed:false,ts:Date.now()};if(!sn)o.off=true;dayRef(k,d).set(o).then(function(){toast(sn?"휴무로 되돌렸어요":"휴무로 지정했어요")},writeErr)}
+}
+$("stateP").addEventListener("click",offClick);
 function moveMonth(dv){var m=view.m+dv,y=view.y;if(m<1){m=12;y--}if(m>12){m=1;y++}view={y:y,m:m};subMonth();renderCal()}
 $("prev").onclick=function(){moveMonth(-1)};$("next").onclick=function(){moveMonth(1)};
 $("toToday").onclick=function(){view={y:today.y,m:today.m};subMonth();renderCal()};
