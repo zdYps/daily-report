@@ -161,6 +161,10 @@ td{border-bottom:1px solid var(--line);padding:9px 8px;text-align:center;height:
 .lg.done{background:var(--pri)}.lg.draft{border:1.5px solid var(--warm-t);background:var(--warm)}
 .day .c.done{background:var(--pri);color:#fff}
 .day .c.draft{background:var(--warm);color:var(--warm-t);box-shadow:inset 0 0 0 1px var(--warm-t)}
+.day .c.off{background:transparent;color:var(--sub);font-weight:600;font-size:10px;padding:0;min-width:0}
+.day.off .n{opacity:.4}
+.day.sel .c.off{background:transparent;color:#fff}
+.sunback{display:block;margin:8px auto 0;border:none;background:transparent;color:var(--sub);font-size:12.5px;text-decoration:underline;padding:6px}
 .day .c.none{background:var(--red);color:#fff;min-width:0;width:17px;height:17px;line-height:17px;padding:0;border-radius:50%;font-size:10px}
 .day.sel .c.done{background:#fff;color:var(--pri)}
 .hint{font-size:12px;color:var(--sub);margin-top:8px}
@@ -376,23 +380,60 @@ td{border-bottom:1px solid var(--line);padding:9px 8px;text-align:center;height:
 (function(){
   var URL=window.GAS_URL;
   if(!URL||!/^https:\/\/script\.google\.com\//.test(URL)){window.GAS_BAD=true;return}
-  var PINV=null,meta={fromCache:false,hasPendingWrites:false};
+  var trusted=false,PINV=null,meta={fromCache:false,hasPendingWrites:false};
+  /* 빠른 열기: 마지막으로 불러온 데이터를 이 기기에 보관해 두었다가 먼저 보여주고, 뒤에서 새로 불러와요 */
+  var LS="ilm.";
+  function lsGet(k){try{var v=localStorage.getItem(LS+k);return v?JSON.parse(v):null}catch(e){return null}}
+  function lsSet(k,v){try{localStorage.setItem(LS+k,JSON.stringify(v))}catch(e){}}
+  function lsDel(k){try{localStorage.removeItem(LS+k)}catch(e){}}
+  function hash(t){try{return crypto.subtle.digest("SHA-256",new TextEncoder().encode(t)).then(function(b){return Array.prototype.map.call(new Uint8Array(b),function(x){return(x<16?"0":"")+x.toString(16)}).join("")})}catch(e){return Promise.reject(e)}}
+  function rememberPin(p){var s=Math.random().toString(36).slice(2,10);hash(s+p).then(function(h){lsSet("pin",{s:s,h:h})},function(){})}
+  function pinRejected(){lsDel("pin");PINV=null;location.reload()}
   function call(action,body){
     body=body||{};body.action=action;body.pin=PINV;
     return fetch(URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(body)})
       .then(function(r){return r.json()})
-      .then(function(j){if(!j.ok){var e=new Error(j.error);e.code=j.error==="PIN"?"pin":j.error==="LOCKED"?"locked":"unavailable";throw e}return j},
+      .then(function(j){if(!j.ok){if(j.error==="PIN"&&trusted)pinRejected();var e=new Error(j.error);e.code=j.error==="PIN"?"pin":j.error==="LOCKED"?"locked":j.error==="알 수 없는 요청"?"unknown":"unavailable";throw e}return j},
             function(e){if(e&&e.code)throw e;var x=new Error("network");x.code="unavailable";throw x});
   }
   window.GAS={
-    auth:function(p){var old=PINV;PINV=p;return call("auth").catch(function(e){PINV=old;throw e})},
-    changePin:function(np){return call("changePin",{newPin:np}).then(function(){PINV=np})}
+    auth:function(p){var old=PINV;PINV=p;return call("auth").then(function(r){trusted=true;rememberPin(p);return r},function(e){PINV=old;throw e})},
+    /* 처음 열 때: PIN 확인과 전체 데이터 불러오기를 한 번에 */
+    boot:function(p){var old=PINV;PINV=p;return loadAll().then(function(){trusted=true;rememberPin(p);return true},function(e){
+      if(e.code==="unknown"){trusted=true;rememberPin(p);return true}   /* Code.gs가 예전 버전이면 PIN만 확인된 것 */
+      PINV=old;throw e})},
+    refresh:function(){loadAll().catch(function(){})},
+    /* 이 기기에서 전에 맞았던 PIN이면 서버 확인 없이 바로 열어요 (틀리면 서버에서 다시 확인) */
+    quick:function(p){var c=lsGet("pin");if(!c||!c.s)return Promise.resolve(false);return hash(c.s+p).then(function(h){if(h===c.h){PINV=p;trusted=true;return true}return false},function(){return false})},
+    changePin:function(np){return call("changePin",{newPin:np}).then(function(){PINV=np;rememberPin(np)})}
   };
   function rid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8)}
   function snapOf(obj){var docs=Object.keys(obj).map(function(id){var v=obj[id];return{id:id,exists:true,data:function(){return v},metadata:meta}});return{docs:docs,size:docs.length,empty:!docs.length,metadata:meta,docChanges:function(){return[]}}}
   var M={};
-  function mon(ym){return M[ym]||(M[ym]={entries:{},days:{},L:{entries:[],days:[]},loaded:false,loading:null,dirty:0})}
-  function emit(ym){var m=M[ym];m.L.entries.forEach(function(f){f(snapOf(m.entries))});m.L.days.forEach(function(f){f(snapOf(m.days))})}
+  var allP=null,allDone=false,noAll=false;
+  function mon(ym){if(M[ym])return M[ym];var m=M[ym]={entries:{},days:{},L:{entries:[],days:[]},loaded:false,loading:null,dirty:0};
+    var c=lsGet("m."+ym);if(c){m.entries=c.entries||{};m.days=c.days||{};m.loaded=true}
+    else if(allDone){m.loaded=true;m.fresh=1}   /* 전체를 이미 받았으니 기록이 없는 달 */
+    return m}
+  /* 모든 달을 한 번에 받아와요 (월 이동이 바로 보이도록) */
+  function loadAll(){
+    if(noAll)return Promise.reject({code:"unknown"});
+    if(allP)return allP;
+    allP=call("all").then(function(j){
+      var got=j.months||{};
+      Object.keys(got).forEach(function(ym){mon(ym)});
+      Object.keys(M).forEach(function(ym){var m=M[ym],g=got[ym]||{};if(m.dirty)return;m.entries=g.entries||{};m.days=g.days||{};m.loaded=true;m.fresh=1;emit(ym)});
+      if(j.config){cfg=j.config;lsSet("cfg",cfg);cfgL.forEach(function(f){f({exists:true,data:function(){return{name:cfg.storeName||""}}})})}
+      allDone=true;allP=null;
+    },function(e){allP=null;if(e&&e.code==="unknown")noAll=true;throw e});
+    return allP}
+  function prefetch(ym){var a=ym.split("-"),d=new Date(+a[0],+a[1]-2,1),p=d.getFullYear()+"-"+(d.getMonth()<9?"0":"")+(d.getMonth()+1);var m=mon(p);if(!m.fresh&&!m.loading){m.fresh=1;load(p).catch(function(){})}}
+  /* 전체 받기가 안 되면(예전 Code.gs) 그 달만 받고, 지난달도 미리 받아둬요 */
+  function freshen(ym,err){
+    var go=function(){return load(ym).then(function(){prefetch(ym)})};
+    var p=allP?allP.catch(go):(allDone?Promise.resolve():(noAll?go():loadAll().catch(go)));
+    p.catch(function(e){if(err)err({code:"unavailable",message:String(e&&e.message||e)})})}
+  function emit(ym){var m=M[ym];lsSet("m."+ym,{entries:m.entries,days:m.days});m.L.entries.forEach(function(f){f(snapOf(m.entries))});m.L.days.forEach(function(f){f(snapOf(m.days))})}
   function load(ym){var m=mon(ym);if(m.loading)return m.loading;
     m.loading=call("month",{ym:ym}).then(function(j){m.loading=null;if(m.dirty)return;m.entries=j.entries||{};m.days=j.days||{};m.loaded=true;emit(ym)},function(e){m.loading=null;throw e});
     return m.loading}
@@ -408,8 +449,8 @@ td{border-bottom:1px solid var(--line);padding:9px 8px;text-align:center;height:
       return{
         onSnapshot:function(next,err){
           m.L[kind].push(next);
-          if(m.loaded)setTimeout(function(){next(snapOf(m[kind]))},0);
-          else load(ym).catch(function(e){if(err)err({code:"unavailable",message:String(e.message)})});
+          if(m.loaded){setTimeout(function(){next(snapOf(m[kind]))},0);if(!m.fresh){m.fresh=1;freshen(ym)}}
+          else{m.fresh=1;freshen(ym,err)}
           return function(){var i=m.L[kind].indexOf(next);if(i>=0)m.L[kind].splice(i,1)};
         },
         doc:function(id){
@@ -422,8 +463,8 @@ td{border-bottom:1px solid var(--line);padding:9px 8px;text-align:center;height:
     },
     doc:function(path){
       if(path==="config/store")return{
-        onSnapshot:function(next){cfgL.push(next);call("getConfig").then(function(j){cfg=j.config||{};cfgL.forEach(function(f){f({exists:true,data:function(){return{name:cfg.storeName||""}}})})}).catch(function(){});return function(){}},
-        set:function(d){cfg.storeName=d.name;cfgL.forEach(function(f){f({exists:true,data:function(){return{name:d.name}}})});return call("setConfig",{key:"storeName",value:d.name})}};
+        onSnapshot:function(next){cfgL.push(next);var cc=lsGet("cfg");if(cc&&cc.storeName!=null)setTimeout(function(){next({exists:true,data:function(){return{name:cc.storeName}}})},0);if(allDone)return function(){};var gc=function(){call("getConfig").then(function(j){cfg=j.config||{};lsSet("cfg",cfg);cfgL.forEach(function(f){f({exists:true,data:function(){return{name:cfg.storeName||""}}})})}).catch(function(){})};if(allP)allP.catch(gc);else gc();return function(){}},
+        set:function(d){cfg.storeName=d.name;lsSet("cfg",cfg);cfgL.forEach(function(f){f({exists:true,data:function(){return{name:d.name}}})});return call("setConfig",{key:"storeName",value:d.name})}};
       return{get:function(){return Promise.resolve({exists:false,data:function(){}})},set:function(){return Promise.resolve()},onSnapshot:function(){return function(){}}};
     }
   };
@@ -497,6 +538,11 @@ function fmtP(n){return String(Math.round(n*10)/10)}
 function stat(arr){var r={ne:0,n1:0,n2:0,n3:0,mg:0,mgD:0,mgU:0,mgW:0,nw:0,u0:0,u1:0,u2:0,u3:0,u4:0};arr.forEach(function(e){var m=(+e.margin||0);r.mg+=m;if(e.etc){r.mgD+=m;r.ne++;return}var u=usedKind(e);if(u){r[u]++;r.mgU+=m;return}if(e.type==="유선"){r.mgW+=m;r.nw++;r.n3+=wp(e);return}r.mgD+=m;if(e.type==="신규"||e.type==="MNP")r.n1++;else if(e.type==="기변")r.n2++;else if(e.type==="유선")r.n3+=wp(e)});return r}
 function dayDoc(k,d){return(DAYS[k]&&DAYS[k][d])||null}
 function isClosed(k,d){var x=dayDoc(k,d);return!!(x&&x.closed)}
+/* 일요일 = 정기휴무. '영업함'을 누르거나 기록이 있으면 일반 날처럼 다뤄요 */
+function isSun(k,d){var a=String(k).split("-");return new Date(+a[0],+a[1]-1,+d).getDay()===0}
+function sunOff(k,d){if(!isSun(k,d)||!LOADED[k])return false;var x=dayDoc(k,d);if(x&&(x.open||x.closed))return false;return!(dayEntries(k,d).length||consultOf(k,d))}
+function sunEmpty(k,d){var x=dayDoc(k,d);return isSun(k,d)&&!!(x&&x.open)&&!x.closed&&!dayEntries(k,d).length&&!consultOf(k,d)}
+function keepOpen(k,d,o){if(isSun(k,d))o.open=true;return o}
 function dayEntries(k,d){return list(k).filter(function(e){return +e.d===d})}
 /* 마감한 날만, upTo일까지 */
 function closedStat(k,upTo){
@@ -519,11 +565,13 @@ function renderCal(){
     var isT=view.y===today.y&&view.m===today.m&&d===today.d;
     var fut=new Date(view.y,view.m-1,d)>new Date(today.y,today.m-1,today.d);
     var badge;
-    if(isClosed(k,d))badge=tot?'<span class="c done">'+tot+'</span>':'<span class="c none">✕</span>';
+    var off=sunOff(k,d);
+    if(off)badge='<span class="c off">휴무</span>';
+    else if(isClosed(k,d))badge=tot?'<span class="c done">'+tot+'</span>':'<span class="c none">✕</span>';
     else if(es.length||consultOf(k,d))badge='<span class="c draft">'+(tot||"•")+'</span>';
     else badge='<span style="height:16px"></span>';
     if(s.nw)badge='<span class="bdg">'+badge+'<i class="wd" title="유선"></i></span>';
-    h+='<button class="day'+(dow===0?" sun":dow===6?" sat":"")+(isT?" today":"")+(fut?" fut":"")+'" data-d="'+d+'"><span class="n">'+d+'</span>'+badge+'</button>';
+    h+='<button class="day'+(dow===0?" sun":dow===6?" sat":"")+(off?" off":"")+(isT?" today":"")+(fut?" fut":"")+'" data-d="'+d+'"><span class="n">'+d+'</span>'+badge+'</button>';
   }
   $("grid").innerHTML=h;
   var cs=closedStat(k,31),draft=0;
@@ -538,7 +586,7 @@ function renderDay(){
   var k=curYM(),closed=isClosed(k,selD),dd=dayDoc(k,selD);
   $("dateT").textContent=dateLabel(view.y,view.m,selD);
   var es=dayEntries(k,selD).sort(function(a,b){return(a.ts||0)-(b.ts||0)}),s=stat(es),c=consultOf(k,selD);
-  $("stateP").innerHTML=closed?'<span class="pill done">마감 완료</span>':((es.length||c)?'<span class="pill draft">입력 중 · 저장 전</span>':'<span class="pill none">기록 없음</span>');
+  $("stateP").innerHTML=closed?'<span class="pill done">마감 완료</span>':((es.length||c)?'<span class="pill draft">입력 중 · 저장 전</span>':sunOff(k,selD)?'<span class="pill none">일요일 정기휴무</span>':'<span class="pill none">기록 없음</span>')+(!readOnly&&sunOff(k,selD)?'<button class="sunback" id="sunOpen">이날 영업했어요 · 기록하기</button>':'')+(!readOnly&&sunEmpty(k,selD)?'<button class="sunback" id="sunBack">휴무로 되돌리기</button>':'');
   $("lockBar").hidden=!closed;
   if(closed)$("lockT").textContent="🔒 "+(dd.closedAt?hm(dd.closedAt)+"에 ":"")+"마감됨\n수정하려면 해제하세요";
   $("vDay").classList.toggle("locked",closed||readOnly);
@@ -554,7 +602,7 @@ function renderDay(){
   var ms=closedStat(k,selD);
   $("monR").textContent=view.m+"월 1일 ~ "+selD+"일 · 마감 "+ms.days+"일";
   setRows("m",ms);
-  $("monHint").textContent=closed?"마감한 날짜만 합산돼요.":"이 날은 아직 마감 전이라 당월 누적에 포함되지 않았어요.";
+  $("monHint").textContent=closed?"":"이 날은 아직 마감 전이라 당월 누적에 포함되지 않았어요.";$("monHint").hidden=closed;
   $("closeBtn").hidden=closed||readOnly;$("closeHint").hidden=closed||readOnly;
   $("addBtn").hidden=!editable;
 }
@@ -574,7 +622,7 @@ function route(){
 function openDay(y,m,d){pushed=true;location.hash="day-"+y+"-"+pad(m)+"-"+pad(d)}
 window.addEventListener("hashchange",route);
 $("backBtn").onclick=function(){if(pushed){pushed=false;history.back()}else{location.hash=""}};
-function shiftDay(dv){var x=new Date(view.y,view.m-1,selD+dv);location.replace("#day-"+x.getFullYear()+"-"+pad(x.getMonth()+1)+"-"+pad(x.getDate()))}
+function shiftDay(dv){var x=new Date(view.y,view.m-1,selD+dv);if(sunOff(x.getFullYear()+"-"+pad(x.getMonth()+1),x.getDate()))x=new Date(x.getFullYear(),x.getMonth(),x.getDate()+dv);location.replace("#day-"+x.getFullYear()+"-"+pad(x.getMonth()+1)+"-"+pad(x.getDate()))}
 $("dPrev").onclick=function(){shiftDay(-1)};$("dNext").onclick=function(){shiftDay(1)};
 
 /* ---- db ---- */
@@ -625,7 +673,7 @@ function reconcile(k){
 function flush(key){
   var c=CL[key];if(!c||c.inflight)return Promise.resolve();
   var p=key.split("|"),v=c.v;c.inflight=true;
-  c.p=dayRef(p[0],p[1]).set({consult:v,closed:false,ts:Date.now()}).then(function(){
+  c.p=dayRef(p[0],p[1]).set(keepOpen(p[0],p[1],{consult:v,closed:false,ts:Date.now()})).then(function(){
     c.inflight=false;c.sent=Date.now();
     if(c.v!==v&&!c.timer)return flush(key);
   },function(e){
@@ -646,7 +694,7 @@ function bumpConsult(dv){
 
 /* ---- 확인창 ---- */
 var cfFn=null;
-function ask(title,html,yes,fn){$("cfT").textContent=title;$("cfB").innerHTML=html;$("cfYes").textContent=yes;cfFn=fn;$("dim3").classList.add("on");$("sheet3").classList.add("on")}
+function ask(title,html,yes,fn,no){$("cfNo").textContent=no||"취소";$("cfT").textContent=title;$("cfB").innerHTML=html;$("cfYes").textContent=yes;cfFn=fn;$("dim3").classList.add("on");$("sheet3").classList.add("on")}
 function closeAsk(){$("dim3").classList.remove("on");$("sheet3").classList.remove("on");cfFn=null}
 $("cfNo").onclick=closeAsk;$("dim3").onclick=closeAsk;
 $("cfYes").onclick=function(){var f=cfFn;closeAsk();if(f)f()};
@@ -664,8 +712,8 @@ $("closeBtn").onclick=function(){
       var btn=$("closeBtn");btn.disabled=true;
       wait.then(function(){
         var v=consultOf(k,d);
-        return dayRef(k,d).set({consult:v,closed:true,closedAt:Date.now(),ts:Date.now(),
-          fixed:{consult:v,n1:s.n1,n2:s.n2,n3:s.n3,margin:s.mg}});
+        return dayRef(k,d).set(keepOpen(k,d,{consult:v,closed:true,closedAt:Date.now(),ts:Date.now(),
+          fixed:{consult:v,n1:s.n1,n2:s.n2,n3:s.n3,margin:s.mg}}));
       }).then(function(){btn.disabled=false;delete CL[key];toast("마감했어요");renderAll()},function(e){btn.disabled=false;writeErr(e)});
     });
 };
@@ -673,7 +721,7 @@ $("unlockBtn").onclick=function(){
   if(!db||readOnly)return;
   var k=curYM(),d=selD;
   ask(view.m+"월 "+d+"일 마감을 해제할까요?","해제하면 다시 입력·수정할 수 있고, 다시 <b>저장 (마감)</b>을 누를 때까지 당월 누적에서 빠져요.","마감 해제",function(){
-    dayRef(k,d).set({consult:serverConsult(k,d),closed:false,ts:Date.now()}).then(function(){toast("마감을 해제했어요")},writeErr);
+    dayRef(k,d).set(keepOpen(k,d,{consult:serverConsult(k,d),closed:false,ts:Date.now()})).then(function(){toast("마감을 해제했어요")},writeErr);
   });
 };
 
@@ -779,7 +827,21 @@ $("shSave").onclick=function(){
 };
 
 /* ---- 이벤트 ---- */
-$("grid").addEventListener("click",function(ev){var b=ev.target.closest(".day");if(!b||!b.dataset.d)return;openDay(view.y,view.m,+b.dataset.d)});
+function sunOpen(y,m,d,go){
+  var k=y+"-"+pad(m);
+  dayRef(k,d).set({consult:0,closed:false,open:true,ts:Date.now()}).then(function(){if(go)openDay(y,m,d);else renderAll()},writeErr);
+}
+$("grid").addEventListener("click",function(ev){var b=ev.target.closest(".day");if(!b||!b.dataset.d)return;
+  var y=view.y,m=view.m,d=+b.dataset.d;
+  if(sunOff(curYM(),d)&&!readOnly&&db){
+    ask(m+"월 "+d+"일은 일요일 정기휴무예요","이날 매장을 열었다면 <b>영업함</b>을 눌러 기록을 시작하세요.","영업함 · 기록하기",function(){sunOpen(y,m,d,true)},"휴무");
+    return}
+  openDay(y,m,d)});
+$("stateP").addEventListener("click",function(ev){
+  if(!db||readOnly)return;
+  if(ev.target.id==="sunOpen")sunOpen(view.y,view.m,selD,false);
+  else if(ev.target.id==="sunBack"){var k=curYM(),d=selD;dayRef(k,d).set({consult:0,closed:false,ts:Date.now()}).then(function(){toast("휴무로 되돌렸어요")},writeErr)}
+});
 function moveMonth(dv){var m=view.m+dv,y=view.y;if(m<1){m=12;y--}if(m>12){m=1;y++}view={y:y,m:m};subMonth();renderCal()}
 $("prev").onclick=function(){moveMonth(-1)};$("next").onclick=function(){moveMonth(1)};
 $("toToday").onclick=function(){view={y:today.y,m:today.m};subMonth();renderCal()};
@@ -920,7 +982,7 @@ function pinEnter(){
   var p=PIN.buf,m=PIN.mode;
   if(m==="verify"||m==="cur"){
     if(Date.now()<PIN.until){lkErr("잠시 후 다시 시도하세요");PIN.buf="";lkDots();return}
-    var chk=window.GAS?window.GAS.auth(p).then(function(){return true},function(e){if(e.code==="pin")return false;if(e.code==="locked")lkErr("여러 번 틀려서 10분 동안 잠겼어요");else lkErr("연결하지 못했어요. 인터넷을 확인해 주세요");PIN.buf="";lkDots();return null}):sha(PIN.doc.s+p).then(function(h){return h===PIN.doc.h});
+    var chk=window.GAS?window.GAS.quick(p).then(function(ok){if(ok){window.GAS.refresh();return true}return window.GAS.boot(p)}).then(function(){return true},function(e){if(e.code==="pin")return false;if(e.code==="locked")lkErr("여러 번 틀려서 10분 동안 잠겼어요");else lkErr("연결하지 못했어요. 인터넷을 확인해 주세요");PIN.buf="";lkDots();return null}):sha(PIN.doc.s+p).then(function(h){return h===PIN.doc.h});
     chk.then(function(ok){
       if(ok===null)return;
       if(ok){PIN.fails=0;if(m==="verify")unlock();else lkMode("new1")}
