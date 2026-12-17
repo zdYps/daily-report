@@ -881,7 +881,7 @@ $("stSave").onclick=function(){var v=$("storeIn").value.trim().slice(0,40);db.do
 /* ---- 마감 보고서 이미지 캡처 (캔버스로 직접 그림) ---- */
 function drawReport(){
   var k=curYM(),es=dayEntries(k,selD).sort(function(a,b){return(a.ts||0)-(b.ts||0)}),s=stat(es),ms=closedStat(k,selD),c=consultOf(k,selD);
-  var C={bg:"#f4f5f8",card:"#ffffff",text:"#1d1d24",sub:"#6b6f7b",line:"#e3e5ec",pri:"#3617ce",priBg:"#eeebfd",warm:"#fff6e2",warmT:"#8a5a00",red:"#e5383b",ok:"#0f8a4f",okBg:"#e5f6ed",tile:"#f4f5f8"};
+  var C={bg:"#f4f5f8",card:"#ffffff",text:"#1d1d24",sub:"#6b6f7b",line:"#e3e5ec",pri:"#3617ce",priBg:"#eeebfd",warm:"#fff6e2",warmT:"#8a5a00",red:"#e5383b",ok:"#0f8a4f",okBg:"#e5f6ed",tile:"#f4f5f8",zero:"#c3c6ce"};
   var F='-apple-system,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif';
   var W=390,P=16,IW=W-P*2,SC=2;
   var cv=document.createElement("canvas"),x=cv.getContext("2d");
@@ -889,8 +889,9 @@ function drawReport(){
   function rr(X,Y,w,h,r,fill,stroke,lw){x.beginPath();x.moveTo(X+r,Y);x.arcTo(X+w,Y,X+w,Y+h,r);x.arcTo(X+w,Y+h,X,Y+h,r);x.arcTo(X,Y+h,X,Y,r);x.arcTo(X,Y,X+w,Y,r);x.closePath();if(fill){x.fillStyle=fill;x.fill()}if(stroke){x.strokeStyle=stroke;x.lineWidth=lw||1;x.stroke()}}
   function tx(t,X,Y,col,sz,wt,al){font(sz,wt);x.fillStyle=col;x.textAlign=al||"left";x.textBaseline="middle";x.fillText(t,X,Y)}
   function fit(t,maxW,sz,wt){font(sz,wt);t=String(t);if(x.measureText(t).width<=maxW)return t;while(t.length>1&&x.measureText(t+"…").width>maxW)t=t.slice(0,-1);return t+"…"}
-  function tiles(Y,items,inner){var g=6,n=items.length,w=(inner.w-g*(n-1))/n,h=items[0].u?50:62;items.forEach(function(it,i){var X=inner.x+i*(w+g);rr(X,Y,w,h,12,it.u?C.tile:C.card,C.line);tx(it.l,X+w/2,Y+(it.u?16:20),C.sub,it.u?12:12.5,400,"center");tx(String(it.v),X+w/2,Y+(it.u?35:42),C.text,it.u?19:22,700,"center")});return Y+h}
-  function pair(Y,inner,sum,lab,val,warm){var g=6,w1=(inner.w-g)*0.4,w2=inner.w-g-w1,h=50;rr(inner.x,Y,w1,h,12,warm?C.warm:C.priBg);tx("합계",inner.x+12,Y+h/2,warm?C.warmT:C.pri,13,700);tx(String(sum),inner.x+w1-12,Y+h/2,warm?C.warmT:C.pri,19,700,"right");rr(inner.x+w1+g,Y,w2,h,12,C.card,C.line);tx(lab,inner.x+w1+g+12,Y+h/2,C.sub,13,600);tx(val,inner.x+inner.w-12,Y+h/2,C.text,19,700,"right");return Y+h}
+  function tiles(Y,items,inner){var g=6,n=items.length,w=(inner.w-g*(n-1))/n,h=items[0].u?50:62;items.forEach(function(it,i){var X=inner.x+i*(w+g);rr(X,Y,w,h,12,it.u?C.tile:C.card,C.line);tx(it.l,X+w/2,Y+(it.u?16:20),C.sub,it.u?12:12.5,400,"center");var zz=isZ(it.v);tx(zz?"-":String(it.v),X+w/2,Y+(it.u?35:42),zz?C.zero:C.text,it.u?19:22,zz?600:700,"center")});return Y+h}
+  function pair(Y,inner,sum,lab,val,warm){var g=6,w1=(inner.w-g)*0.4,w2=inner.w-g-w1,h=50;rr(inner.x,Y,w1,h,12,warm?C.warm:C.priBg);tx("합계",inner.x+12,Y+h/2,warm?C.warmT:C.pri,13,700);tx(isZ(sum)?"-":String(sum),inner.x+w1-12,Y+h/2,isZ(sum)?C.zero:(warm?C.warmT:C.pri),19,isZ(sum)?600:700,"right");rr(inner.x+w1+g,Y,w2,h,12,C.card,C.line);tx(lab,inner.x+w1+g+12,Y+h/2,C.sub,13,600);tx(isZ(val)?"-":val,inner.x+inner.w-12,Y+h/2,isZ(val)?C.zero:C.text,19,isZ(val)?600:700,"right");return Y+h}
+  function isZ(v){v=String(v).trim();return v==="0"||v==="-"}
   function split(Y,inner,st){var parts=[];if(st.n1+st.n2+st.ne)parts.push(["NEW",st.mgD]);if(st.nw)parts.push(["유선",st.mgW]);if(st.u0+st.u1+st.u2+st.u3+st.u4)parts.push(["중고",st.mgU]);var X=inner.x+inner.w;for(var i=parts.length-1;i>=0;i--){font(12.5,700);var v=money(parts[i][1]);tx(v,X,Y+9,C.text,12.5,700,"right");X-=x.measureText(v).width+4;font(12.5,400);tx(parts[i][0],X,Y+9,C.sub,12.5,400,"right");X-=x.measureText(parts[i][0]).width+12}return Y+18}
   function used(Y,inner,st){tx("중고 개통",inner.x+2,Y+9,C.text,13.5,700);return tiles(Y+22,[{l:"중고MNP",v:st.u0+st.u1+st.u2,u:1},{l:"중고신규",v:st.u3,u:1},{l:"중고OMD기변",v:st.u4,u:1}],inner)}
   function entryInfo(e){var cls=e.etc?["기타",C.line,C.sub]:(e.type==="신규"||e.type==="MNP")?[e.type,C.okBg,C.ok]:e.type==="기변"?["기변",C.priBg,C.pri]:["유선",C.warm,C.warmT];
