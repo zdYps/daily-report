@@ -314,7 +314,7 @@ td{border-bottom:1px solid var(--line);padding:9px 8px;text-align:center;height:
     </div>
 
 
-    <button class="btn p closebtn" id="closeBtn">저장 (마감)</button>
+    <button class="btn p closebtn" id="closeBtn">마감</button>
     <div class="note" id="closeHint" hidden></div>
   </div>
 </div>
@@ -599,7 +599,7 @@ function renderDay(){
   $("dateT").textContent=dateLabel(view.y,view.m,selD);
   var es=dayEntries(k,selD).sort(function(a,b){return(a.ts||0)-(b.ts||0)}),s=stat(es),c=consultOf(k,selD);
   var offD=sunOff(k,selD),sunD=isSun(k,selD);
-  $("stateP").innerHTML=(closed?'<span class="pill done">마감 완료</span>':(es.length||c)?'<span class="pill draft">입력 중 · 저장 전</span>':offD?'<span class="pill none">'+(sunD?"일요일 정기휴무":"휴무일")+'</span>':'<span class="pill none">기록 없음</span>')
+  $("stateP").innerHTML=(closed?'<span class="pill done">마감 완료</span>':(es.length||c)?'<span class="pill draft">입력 중 · 마감 전</span>':offD?'<span class="pill none">'+(sunD?"일요일 정기휴무":"휴무일")+'</span>':'<span class="pill none">기록 없음</span>')
     +(readOnly?"":offD?'<button class="offbtn" id="sunOpen">영업으로 변경</button>':(canOff(k,selD)?'<button class="offbtn" id="dayOff">'+(sunD?"휴무로 되돌리기":"휴무 지정")+'</button>':""));
   $("lockT").hidden=$("capBtn").hidden=$("unlockBtn").hidden=!closed;
   if(closed)$("lockT").textContent="🔒 "+(dd.closedAt?hm(dd.closedAt)+"에 ":"")+"마감됨";
@@ -719,7 +719,7 @@ $("closeBtn").onclick=function(){
   var k=curYM(),d=selD,s=stat(dayEntries(k,d)),c=consultOf(k,d);
   ask(view.m+"월 "+d+"일 마감할까요?",
     '상담건 <b>'+c+'</b> · 신규 <b>'+s.n1+'</b> · 기변 <b>'+s.n2+'</b> · 유선 <b>'+s.n3+'</b><br>중고 개통 <b>'+(s.u1+s.u2+s.u3+s.u4)+'</b>건<br>일 마진 <b>'+money(s.mg)+'</b>원 (NEW '+money(s.mgD)+' / 유선 '+money(s.mgW)+' / 중고 '+money(s.mgU)+')<br><br>마감하면 이 날의 수치가 확정되어 수정할 수 없고, 당월 누적에 반영돼요.',
-    "저장 (마감)",function(){
+    "마감",function(){
       var key=k+"|"+d,cl=CL[key];
       if(cl){clearTimeout(cl.timer);cl.timer=null}
       var wait=cl&&cl.p?cl.p.catch(function(){}):Promise.resolve();
@@ -734,7 +734,7 @@ $("closeBtn").onclick=function(){
 $("unlockBtn").onclick=function(){
   if(!db||readOnly)return;
   var k=curYM(),d=selD;
-  ask(view.m+"월 "+d+"일 마감을 해제할까요?","해제하면 다시 입력·수정할 수 있고, 다시 <b>저장 (마감)</b>을 누를 때까지 당월 누적에서 빠져요.","마감 해제",function(){
+  ask(view.m+"월 "+d+"일 마감을 해제할까요?","해제하면 다시 입력·수정할 수 있고, 다시 <b>마감</b>을 누를 때까지 당월 누적에서 빠져요.","마감 해제",function(){
     dayRef(k,d).set(keepOpen(k,d,{consult:serverConsult(k,d),closed:false,ts:Date.now()})).then(function(){toast("마감을 해제했어요")},writeErr);
   });
 };
