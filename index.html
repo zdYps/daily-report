@@ -420,28 +420,29 @@ td{border-bottom:1px solid var(--line);padding:9px 8px;text-align:center;height:
   function rid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8)}
   function snapOf(obj){var docs=Object.keys(obj).map(function(id){var v=obj[id];return{id:id,exists:true,data:function(){return v},metadata:meta}});return{docs:docs,size:docs.length,empty:!docs.length,metadata:meta,docChanges:function(){return[]}}}
   var M={};
-  var allP=null,allDone=false,noAll=false;
+  var allP=null,allDone=false,noAll=false,allYear=String(new Date().getFullYear());
   function mon(ym){if(M[ym])return M[ym];var m=M[ym]={entries:{},days:{},L:{entries:[],days:[]},loaded:false,loading:null,dirty:0};
     var c=lsGet("m."+ym);if(c){m.entries=c.entries||{};m.days=c.days||{};m.loaded=true}
-    else if(allDone){m.loaded=true;m.fresh=1}   /* 전체를 이미 받았으니 기록이 없는 달 */
+    else if(allDone&&ym.slice(0,4)===allYear){m.loaded=true;m.fresh=1}   /* 전체를 이미 받았으니 기록이 없는 달 */
     return m}
   /* 모든 달을 한 번에 받아와요 (월 이동이 바로 보이도록) */
   function loadAll(){
     if(noAll)return Promise.reject({code:"unknown"});
     if(allP)return allP;
-    allP=call("all").then(function(j){
+    allP=call("all",{year:allYear}).then(function(j){
       var got=j.months||{};
       Object.keys(got).forEach(function(ym){mon(ym)});
-      Object.keys(M).forEach(function(ym){var m=M[ym],g=got[ym]||{};if(m.dirty)return;m.entries=g.entries||{};m.days=g.days||{};m.loaded=true;m.fresh=1;emit(ym)});
+      Object.keys(M).forEach(function(ym){if(!got[ym]&&ym.slice(0,4)!==allYear)return;var m=M[ym],g=got[ym]||{};if(m.dirty)return;m.entries=g.entries||{};m.days=g.days||{};m.loaded=true;m.fresh=1;emit(ym)});
       if(j.config){cfg=j.config;lsSet("cfg",cfg);cfgL.forEach(function(f){f({exists:true,data:function(){return{name:cfg.storeName||""}}})})}
       allDone=true;allP=null;
+      if(new Date().getMonth()===0)prefetch(allYear+"-01");   /* 1월에는 지난해 12월도 미리 받아둬요 */
     },function(e){allP=null;if(e&&e.code==="unknown")noAll=true;throw e});
     return allP}
   function prefetch(ym){var a=ym.split("-"),d=new Date(+a[0],+a[1]-2,1),p=d.getFullYear()+"-"+(d.getMonth()<9?"0":"")+(d.getMonth()+1);var m=mon(p);if(!m.fresh&&!m.loading){m.fresh=1;load(p).catch(function(){})}}
   /* 전체 받기가 안 되면(예전 Code.gs) 그 달만 받고, 지난달도 미리 받아둬요 */
   function freshen(ym,err){
     var go=function(){return load(ym).then(function(){prefetch(ym)})};
-    var p=allP?allP.catch(go):(allDone?Promise.resolve():(noAll?go():loadAll().catch(go)));
+    var p=ym.slice(0,4)!==allYear?go():allP?allP.catch(go):(allDone?Promise.resolve():(noAll?go():loadAll().catch(go)));
     p.catch(function(e){if(err)err({code:"unavailable",message:String(e&&e.message||e)})})}
   function emit(ym){var m=M[ym];lsSet("m."+ym,{entries:m.entries,days:m.days});m.L.entries.forEach(function(f){f(snapOf(m.entries))});m.L.days.forEach(function(f){f(snapOf(m.days))})}
   function load(ym){var m=mon(ym);if(m.loading)return m.loading;
