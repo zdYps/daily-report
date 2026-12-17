@@ -129,6 +129,7 @@ td{border-bottom:1px solid var(--line);padding:9px 8px;text-align:center;height:
 .tiles.t3{grid-template-columns:repeat(3,minmax(0,1fr))}
 .tile{border:1px solid var(--line);border-radius:12px;padding:10px 4px 9px;text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:flex-start}
 .tile span{font-size:12.5px;color:var(--sub)}
+b.zero,.tile b.zero,.pair b.zero,.row.sum b.zero{color:#c3c6ce!important;font-weight:600}
 .tile b{font-size:22px;line-height:1.25;margin-top:2px;font-variant-numeric:tabular-nums}
 .cnt{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;margin-top:2px}
 .cnt b{margin:0;min-width:0}
@@ -284,7 +285,7 @@ td{border-bottom:1px solid var(--line);padding:9px 8px;text-align:center;height:
     <div class="state"><button class="stbtn" id="capBtn" aria-label="보고서 이미지 공유" title="공유" hidden><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3"/><path d="M7.5 7.5 12 3l4.5 4.5"/><path d="M8 11H6a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-2"/></svg>공유</button><span id="stateP"></span><button class="stbtn" id="unlockBtn" hidden>마감 해제</button></div>
 
     <div class="card today-card">
-      <div class="sec-t"><h2>[ 당일 ]</h2><small id="dayCnt"></small></div>
+      <div class="sec-t"><h2>[ 당일 ]</h2></div>
       <div class="tiles">
         <div class="tile"><span>상담건</span><div class="cnt"><button id="cMinus" aria-label="상담건 빼기">−</button><b id="cVal">0</b><button id="cPlus" aria-label="상담건 더하기">+</button></div></div>
         <div class="tile"><span>신규</span><b id="d1">0</b></div>
@@ -563,7 +564,9 @@ function closedStat(k,upTo){
   var r=stat(all.filter(function(e){return days[+e.d]}));r.days=Object.keys(days).length;
   r.consult=Object.keys(days).reduce(function(a,d){return a+serverConsult(k,+d)},0);return r;
 }
-function setRows(p,s){$(p+"1").textContent=s.n1;$(p+"2").textContent=s.n2;$(p+"S").textContent=s.n1+s.n2;$(p+"3").textContent=fmtP(s.n3);$(p+"M").textContent=money(s.mg);$(p+"DM").textContent=money(s.mgD);$(p+"UM").textContent=money(s.mgU);$(p+"WM").textContent=money(s.mgW);$(p+"WM").parentNode.hidden=!s.nw;$(p+"UM").parentNode.hidden=!(s.u0+s.u1+s.u2+s.u3+s.u4);$(p+"DM").parentNode.hidden=!(s.n1+s.n2+s.ne);$(p+"DM").closest(".msplit").hidden=!(s.n1+s.n2+s.ne)&&!s.nw&&!(s.u0+s.u1+s.u2+s.u3+s.u4);["1","2","3","4"].forEach(function(i){var el=$(p+"U"+i);if(el)el.textContent=s["u"+i]});var m=$(p+"U12");if(m)m.textContent=s.u0+s.u1+s.u2;var w=$(p+"U3").closest(".card").querySelector(".uwarn");if(w)w.textContent=s.u0?"결합 선택 필요 "+s.u0+"건":""}
+/* 실적 0은 옅은 회색 '-'로 보여요 */
+function zmark(el){if(!el)return;var t=el.textContent.trim(),z=(t==="0"||t==="-");if(z)el.textContent="-";el.classList.toggle("zero",z)}
+function setRows(p,s){$(p+"1").textContent=s.n1;$(p+"2").textContent=s.n2;$(p+"S").textContent=s.n1+s.n2;$(p+"3").textContent=fmtP(s.n3);$(p+"M").textContent=money(s.mg);$(p+"DM").textContent=money(s.mgD);$(p+"UM").textContent=money(s.mgU);$(p+"WM").textContent=money(s.mgW);$(p+"WM").parentNode.hidden=!s.nw;$(p+"UM").parentNode.hidden=!(s.u0+s.u1+s.u2+s.u3+s.u4);$(p+"DM").parentNode.hidden=!(s.n1+s.n2+s.ne);$(p+"DM").closest(".msplit").hidden=!(s.n1+s.n2+s.ne)&&!s.nw&&!(s.u0+s.u1+s.u2+s.u3+s.u4);["1","2","3","4"].forEach(function(i){var el=$(p+"U"+i);if(el)el.textContent=s["u"+i]});var m=$(p+"U12");if(m)m.textContent=s.u0+s.u1+s.u2;var w=$(p+"U3").closest(".card").querySelector(".uwarn");if(w)w.textContent=s.u0?"결합 선택 필요 "+s.u0+"건":"";["1","2","3","S","M","U12","U3","U4"].forEach(function(i){zmark($(p+i))})}
 function dateLabel(y,m,d){return y+"년 "+m+"월 "+d+"일 "+WD[new Date(y,m-1,d).getDay()]+"요일"}
 function hm(t){var x=new Date(t);return(x.getMonth()+1)+"/"+x.getDate()+" "+pad(x.getHours())+":"+pad(x.getMinutes())}
 
@@ -604,9 +607,8 @@ function renderDay(){
   $("lockT").hidden=$("capBtn").hidden=$("unlockBtn").hidden=!closed;
   if(closed)$("lockT").textContent="🔒 "+(dd.closedAt?hm(dd.closedAt)+"에 ":"")+"마감됨";
   $("vDay").classList.toggle("locked",closed||readOnly);
-  $("cVal").textContent=c;
+  $("cVal").textContent=c;zmark($("cVal"));
   setRows("d",s);
-  $("dayCnt").textContent=es.length?"개통 건 "+es.length+"개":"";
   var editable=!closed&&!readOnly;
   $("ent").innerHTML=es.length?es.map(function(e){
     var cls=(e.type==="신규"||e.type==="MNP")?"t1":e.type==="기변"?"t2":"t3";
@@ -700,7 +702,7 @@ function bumpConsult(dv){
   if(locked())return;
   var k=curYM(),key=k+"|"+selD,c=CL[key]||(CL[key]={v:serverConsult(k,selD),inflight:false,sent:0,timer:null});
   c.v=Math.max(0,c.v+dv);
-  $("cVal").textContent=c.v;
+  $("cVal").textContent=c.v;zmark($("cVal"));
   clearTimeout(c.timer);
   c.timer=setTimeout(function(){c.timer=null;flush(key)},400);
   renderDay();
@@ -901,7 +903,7 @@ function drawReport(){
     if(draw){font(12.5,700);var pw=x.measureText("마감 완료").width+24;rr(W/2-pw/2,Y,pw,24,12,C.pri);tx("마감 완료",W/2,Y+12,"#fff",12.5,700,"center")}Y+=36;
     /* 당일 */
     var c1=Y,in1={x:P+14,w:IW-28};Y+=16;
-    if(draw){tx("[ 당일 ]",in1.x,Y+9,C.text,15,800);tx(es.length?"개통 건 "+es.length+"개":"",in1.x+in1.w,Y+9,C.sub,12,400,"right")}Y+=26;
+    if(draw){tx("[ 당일 ]",in1.x,Y+9,C.text,15,800)}Y+=26;
     Y=draw?tiles(Y,[{l:"상담건",v:c},{l:"신규",v:s.n1},{l:"기변",v:s.n2},{l:"유선",v:fmtP(s.n3)}],in1):Y+62;Y+=6;
     Y=draw?pair(Y,in1,s.n1+s.n2,"일 마진",money(s.mg)):Y+50;Y+=6;
     Y=draw?split(Y,in1,s):Y+18;Y+=10;
