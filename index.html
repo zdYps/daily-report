@@ -25,6 +25,8 @@ body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,"
 button,input{font:inherit;color:inherit}
 button{cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none}
 .wrap{max-width:520px;margin:0 auto;padding:0 14px}
+/* 아이폰 사파리는 상태바 아래 부분을 흐리게 처리해요. 내용이 그 아래에서 시작하도록 여백을 둬요 */
+.wrap{padding-top:calc(env(safe-area-inset-top,0px) + 6px)}
 .head{display:flex;align-items:center;justify-content:space-between;padding:18px 4px 10px;gap:10px}
 .head h1{margin:0;font-size:20px;letter-spacing:-.3px}
 .store{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:7px 12px;font-size:13px;font-weight:600;color:var(--sub);max-width:58%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -56,7 +58,7 @@ button{cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-se
 .mtot b{color:var(--text)}
 /* report */
 .date-t{text-align:center;font-size:17px;font-weight:700;margin:0;white-space:nowrap}
-.daterow{display:grid;grid-template-columns:36px 1fr 36px;align-items:center;margin:10px 0 10px}
+.daterow{display:grid;grid-template-columns:36px 1fr 36px;align-items:center;margin:24px 0 10px}
 .dgroup{display:flex;align-items:center;justify-content:center;gap:8px;min-width:0}
 .daterow .nav{flex:none;width:32px;height:32px;font-size:16px}
 .calbtn{width:36px;height:36px;border:1px solid var(--line);border-radius:10px;background:transparent;color:var(--pri);display:flex;align-items:center;justify-content:center;padding:0}
@@ -243,6 +245,16 @@ b.zero,.tile b.zero,.pair b.zero,.row.sum b.zero{color:#c3c6ce!important;font-we
 .toast{position:fixed;left:50%;bottom:calc(40px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--text);color:var(--card);padding:10px 16px;border-radius:999px;font-size:13px;z-index:20;opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap}
 .toast.on{opacity:1}
 #appHead[hidden]{display:none!important}
+
+/* 날짜 화면: 상단 여백을 늘린 만큼 세로폭을 조금 줄여요 */
+#vDay .card{padding:12px 14px}
+#vDay .sec-t{margin-bottom:6px}
+#vDay .tile{padding:7px 4px 6px}
+#vDay .tile b{margin-top:0}
+#vDay .tile.u{padding:6px 2px 5px}
+#vDay .pair>div{min-height:44px;padding:8px 12px}
+#vDay .addin{padding:11px;margin-top:8px}
+#vDay .closebtn{padding:13px}
 </style>
 </head>
 <body>
