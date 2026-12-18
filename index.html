@@ -55,7 +55,14 @@ button{cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-se
 .mtot{display:flex;justify-content:space-between;margin-top:10px;padding-top:10px;border-top:1px dashed var(--line);font-size:12.5px;color:var(--sub)}
 .mtot b{color:var(--text)}
 /* report */
-.date-t{text-align:center;font-size:17px;font-weight:700;margin:4px 0 10px}
+.date-t{text-align:center;font-size:17px;font-weight:700;margin:0;white-space:nowrap}
+.daterow{display:grid;grid-template-columns:36px 1fr 36px;align-items:center;margin:10px 0 10px}
+.dgroup{display:flex;align-items:center;justify-content:center;gap:8px;min-width:0}
+.daterow .nav{flex:none;width:32px;height:32px;font-size:16px}
+.calbtn{width:36px;height:36px;border:1px solid var(--line);border-radius:10px;background:transparent;color:var(--pri);display:flex;align-items:center;justify-content:center;padding:0}
+.dtop{min-height:20px}
+.daterow{column-gap:4px}
+@media (max-width:380px){.dgroup{gap:4px}.date-t{font-size:15.5px}.daterow .nav{width:30px}}
 .sec-t{display:flex;align-items:center;justify-content:space-between;margin:0 0 8px}
 .sec-t h2{margin:0;font-size:15px}
 .sec-t small{color:var(--sub);font-size:12px}
@@ -182,7 +189,12 @@ b.zero,.tile b.zero,.pair b.zero,.row.sum b.zero{color:#c3c6ce!important;font-we
 .state{min-height:28px}
 .back{border:none;background:transparent;color:var(--pri);font-weight:700;font-size:16px;padding:8px 4px}
 .dnav{display:flex;gap:6px}
-.state{text-align:center;margin:-4px 0 12px}
+.state{text-align:center;margin:-4px 0 12px;position:relative}
+.state .pill.done{cursor:pointer}
+.lockpop{position:absolute;left:50%;top:calc(100% + 6px);transform:translate(-50%,-4px);background:#1d1d24;color:#fff;font-size:12.5px;font-weight:600;padding:7px 12px;border-radius:10px;white-space:nowrap;z-index:5;opacity:0;pointer-events:none;transition:opacity .18s,transform .18s}
+.lockpop::before{content:"";position:absolute;left:50%;top:-5px;margin-left:-5px;border:5px solid transparent;border-top:0;border-bottom-color:#1d1d24}
+.lockpop.on{opacity:1;transform:translate(-50%,0)}
+.dtop[hidden]{display:none!important}
 .pill{display:inline-block;font-size:12.5px;font-weight:700;border-radius:999px;padding:5px 12px}
 .pill.done{background:var(--pri);color:#fff}.pill.draft{background:var(--warm);color:var(--warm-t)}.pill.none{background:var(--line);color:var(--sub)}
 .lockbar{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--pri-bg);color:var(--pri);border-radius:14px;padding:12px;margin:4px 0 0;font-size:13.5px;font-weight:600}
@@ -230,6 +242,7 @@ b.zero,.tile b.zero,.pair b.zero,.row.sum b.zero{color:#c3c6ce!important;font-we
 .capshare[hidden]{display:none}
 .toast{position:fixed;left:50%;bottom:calc(40px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--text);color:var(--card);padding:10px 16px;border-radius:999px;font-size:13px;z-index:20;opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap}
 .toast.on{opacity:1}
+#appHead[hidden]{display:none!important}
 </style>
 </head>
 <body>
@@ -248,7 +261,7 @@ b.zero,.tile b.zero,.pair b.zero,.row.sum b.zero{color:#c3c6ce!important;font-we
   </div>
 </div>
 <div class="wrap">
-  <div class="head"><h1>일마감보고서</h1><button class="store" id="storeBtn">매장명 입력 ✎</button></div>
+  <div class="head" id="appHead"><h1>일마감보고서</h1><button class="store" id="storeBtn">매장명 입력 ✎</button></div>
   <div class="note" id="status" style="display:none"></div>
 
   <!-- 화면 1: 달력 -->
@@ -279,13 +292,11 @@ b.zero,.tile b.zero,.pair b.zero,.row.sum b.zero{color:#c3c6ce!important;font-we
 
   <!-- 화면 2: 날짜 상세 -->
   <div id="vDay" hidden>
-    <div class="dtop">
-      <button class="back" id="backBtn">‹ 달력</button>
+    <div class="dtop" hidden>
       <span class="lockt" id="lockT" hidden></span>
-      <div class="dnav"><button class="nav" id="dPrev" aria-label="전날">‹</button><button class="nav" id="dNext" aria-label="다음날">›</button></div>
     </div>
-    <div class="date-t" id="dateT"></div>
-    <div class="state"><button class="stbtn" id="capBtn" aria-label="보고서 이미지 공유" title="공유" hidden><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3"/><path d="M7.5 7.5 12 3l4.5 4.5"/><path d="M8 11H6a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-2"/></svg>공유</button><span id="stateP"></span><button class="stbtn" id="unlockBtn" hidden>마감 해제</button></div>
+    <div class="daterow"><button class="calbtn" id="backBtn" aria-label="달력으로" title="달력"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="M8 14h.01M12 14h.01M16 14h.01M8 17.5h.01M12 17.5h.01"/></svg></button><div class="dgroup"><button class="nav" id="dPrev" aria-label="전날">‹</button><div class="date-t" id="dateT"></div><button class="nav" id="dNext" aria-label="다음날">›</button></div><span class="dspace"></span></div>
+    <div class="state"><button class="stbtn" id="capBtn" aria-label="보고서 이미지 공유" title="공유" hidden><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3"/><path d="M7.5 7.5 12 3l4.5 4.5"/><path d="M8 11H6a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-2"/></svg>공유</button><span id="stateP"></span><span class="lockpop" id="lockPop"></span><button class="stbtn" id="unlockBtn" hidden>마감 해제</button></div>
 
     <div class="card today-card">
       <div class="sec-t"><h2>[ 당일 ]</h2></div>
@@ -607,8 +618,8 @@ function renderDay(){
   var offD=sunOff(k,selD),sunD=isSun(k,selD);
   $("stateP").innerHTML=(closed?'<span class="pill done">마감 완료</span>':(es.length||c)?'<span class="pill draft">입력 중 · 마감 전</span>':offD?'<span class="pill none">'+(sunD?"일요일 정기휴무":"휴무일")+'</span>':'<span class="pill none">기록 없음</span>')
     +(readOnly?"":offD?'<button class="offbtn" id="sunOpen">영업으로 변경</button>':(canOff(k,selD)?'<button class="offbtn" id="dayOff">'+(sunD?"휴무로 되돌리기":"휴무 지정")+'</button>':""));
-  $("lockT").hidden=$("capBtn").hidden=$("unlockBtn").hidden=!closed;
-  if(closed)$("lockT").textContent="🔒 "+(dd.closedAt?hm(dd.closedAt)+"에 ":"")+"마감됨";
+  $("capBtn").hidden=$("unlockBtn").hidden=!closed;hideLockPop();
+  lockMsg=closed?"🔒 "+(dd.closedAt?hm(dd.closedAt)+"에 ":"")+"마감됨":"";
   $("vDay").classList.toggle("locked",closed||readOnly||offD);
   $("cVal").textContent=c;zmark($("cVal"));
   setRows("d",s);
@@ -635,7 +646,7 @@ function route(){
   if(h&&h.d>=1&&h.d<=dim(h.y,h.m)){
     view={y:h.y,m:h.m};selD=h.d;mode="day";
   }else mode="cal";
-  $("vCal").hidden=mode!=="cal";$("vDay").hidden=mode!=="day";
+  $("vCal").hidden=mode!=="cal";$("vDay").hidden=mode!=="day";$("appHead").hidden=mode!=="cal";
   subMonth();renderAll();window.scrollTo(0,0);
 }
 function openDay(y,m,d){pushed=true;location.hash="day-"+y+"-"+pad(m)+"-"+pad(d)}
@@ -856,7 +867,12 @@ $("grid").addEventListener("click",function(ev){var b=ev.target.closest(".day");
     ask(m+"월 "+d+"일은 "+(isSun(curYM(),d)?"일요일 정기휴무예요":"휴무로 지정한 날이에요"),"이날 매장을 열었다면 <b>영업함</b>을 눌러 기록을 시작하세요.","영업함 · 기록하기",function(){sunOpen(y,m,d,true)},false);
     return}
   openDay(y,m,d)});
-function offClick(ev){
+/* '마감 완료'를 누르면 마감 시각을 작은 말풍선으로 보여줘요 */
+var lockMsg="",lockTm=null;
+function hideLockPop(){var b=$("lockPop");if(b)b.classList.remove("on");clearTimeout(lockTm)}
+function showLockPop(){if(!lockMsg)return;var b=$("lockPop");if(b.classList.contains("on")){hideLockPop();return}b.textContent=lockMsg;b.classList.add("on");clearTimeout(lockTm);lockTm=setTimeout(hideLockPop,2500)}
+document.addEventListener("click",function(ev){if(!ev.target.closest||!ev.target.closest(".pill.done"))hideLockPop()},true);
+function offClick(ev){if(ev.target.closest&&ev.target.closest(".pill.done")){showLockPop();return}
   if(!db||readOnly)return;
   if(ev.target.id==="sunOpen")sunOpen(view.y,view.m,selD,false);
   else if(ev.target.id==="dayOff"){var k=curYM(),d=selD,sn=isSun(k,d),o={consult:0,closed:false,ts:Date.now()};if(!sn)o.off=true;dayRef(k,d).set(o).then(function(){toast(sn?"휴무로 되돌렸어요":"휴무로 지정했어요")},writeErr)}
