@@ -39,7 +39,7 @@ button{cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-se
 .wk span{font-size:12px;color:var(--sub);padding:4px 0}
 .wk span:first-child,.day.sun .n{color:var(--red)}
 .wk span:last-child,.day.sat .n{color:var(--blue)}
-.day{border:none;background:transparent;border-radius:12px;padding:6px 0 5px;min-height:52px;display:flex;flex-direction:column;align-items:center;gap:3px}
+.day{border:none;background:transparent;border-radius:12px;padding:3px 0 3px;min-height:47px;display:flex;flex-direction:column;align-items:center;gap:2px}
 .day .n{font-size:14px;font-weight:600;width:28px;height:28px;line-height:28px;border-radius:50%}
 .day.today .n{box-shadow:inset 0 0 0 1.5px var(--pri)}
 .day:active{background:var(--pri-bg)}
@@ -606,10 +606,10 @@ function renderDay(){
     +(readOnly?"":offD?'<button class="offbtn" id="sunOpen">영업으로 변경</button>':(canOff(k,selD)?'<button class="offbtn" id="dayOff">'+(sunD?"휴무로 되돌리기":"휴무 지정")+'</button>':""));
   $("lockT").hidden=$("capBtn").hidden=$("unlockBtn").hidden=!closed;
   if(closed)$("lockT").textContent="🔒 "+(dd.closedAt?hm(dd.closedAt)+"에 ":"")+"마감됨";
-  $("vDay").classList.toggle("locked",closed||readOnly);
+  $("vDay").classList.toggle("locked",closed||readOnly||offD);
   $("cVal").textContent=c;zmark($("cVal"));
   setRows("d",s);
-  var editable=!closed&&!readOnly;
+  var editable=!closed&&!readOnly&&!offD;
   $("ent").innerHTML=es.length?es.map(function(e){
     var cls=(e.type==="신규"||e.type==="MNP")?"t1":e.type==="기변"?"t2":"t3";
     var title=e.etc?(e.model||"기타"):e.type==="유선"?(e.wire||"유선")+" · "+fmtP(wp(e))+"P":(e.model?e.model+(e.cap?" "+e.cap:""):usedLabel(e));if(e.etc)cls="t0";
@@ -619,7 +619,7 @@ function renderDay(){
   var upTo=closed?selD:selD-1;$("monR").textContent=(upTo>=1?view.m+"월 1일 ~ "+upTo+"일":view.m+"월")+" · 마감 "+ms.days+"일";
   setRows("m",ms);
   $("monHint").textContent="";$("monHint").hidden=true;
-  $("closeBtn").hidden=closed||readOnly;$("closeHint").hidden=true;
+  $("closeBtn").hidden=closed||readOnly||offD;$("closeHint").hidden=true;
   $("addBtn").hidden=!editable;
 }
 function renderAll(){if(mode==="cal")renderCal();else renderDay()}
@@ -673,7 +673,7 @@ function writeErr(e){
   else toast("저장 실패 — 다시 시도해 주세요");
 }
 function dayRef(k,d){return db.collection("months/"+k+"/days").doc(String(d))}
-function locked(){if(readOnly)return true;if(isClosed(curYM(),selD)){toast("마감된 날이에요. 수정하려면 마감 해제를 눌러주세요");return true}return false}
+function locked(){if(readOnly)return true;if(sunOff(curYM(),selD)){toast("휴무일이에요. 입력하려면 '영업으로 변경'을 눌러주세요");return true}if(isClosed(curYM(),selD)){toast("마감된 날이에요. 수정하려면 마감 해제를 눌러주세요");return true}return false}
 
 /* ---- 상담건: 화면 값 기준으로 세고, 저장은 하나씩 순서대로 ---- */
 var CL={};
@@ -710,7 +710,7 @@ function bumpConsult(dv){
 
 /* ---- 확인창 ---- */
 var cfFn=null;
-function ask(title,html,yes,fn,no){$("cfNo").textContent=no||"취소";$("cfT").textContent=title;$("cfB").innerHTML=html;$("cfYes").textContent=yes;cfFn=fn;$("dim3").classList.add("on");$("sheet3").classList.add("on")}
+function ask(title,html,yes,fn,no){$("cfNo").textContent=no||"취소";$("cfNo").style.display=no===false?"none":"";$("cfYes").style.flex="1";$("cfT").textContent=title;$("cfB").innerHTML=html;$("cfYes").textContent=yes;cfFn=fn;$("dim3").classList.add("on");$("sheet3").classList.add("on")}
 function closeAsk(){$("dim3").classList.remove("on");$("sheet3").classList.remove("on");cfFn=null}
 $("cfNo").onclick=closeAsk;$("dim3").onclick=closeAsk;
 $("cfYes").onclick=function(){var f=cfFn;closeAsk();if(f)f()};
@@ -738,7 +738,7 @@ $("unlockBtn").onclick=function(){
   var k=curYM(),d=selD;
   ask(view.m+"월 "+d+"일 마감을 해제할까요?","해제하면 다시 입력·수정할 수 있고, 다시 <b>마감</b>을 누를 때까지 당월 누적에서 빠져요.","마감 해제",function(){
     dayRef(k,d).set(keepOpen(k,d,{consult:serverConsult(k,d),closed:false,ts:Date.now()})).then(function(){toast("마감을 해제했어요")},writeErr);
-  });
+  },false);
 };
 
 /* ---- 개통 건 입력창 ---- */
@@ -850,7 +850,7 @@ function sunOpen(y,m,d,go){
 $("grid").addEventListener("click",function(ev){var b=ev.target.closest(".day");if(!b||!b.dataset.d)return;
   var y=view.y,m=view.m,d=+b.dataset.d;
   if(sunOff(curYM(),d)&&!readOnly&&db){
-    ask(m+"월 "+d+"일은 "+(isSun(curYM(),d)?"일요일 정기휴무예요":"휴무로 지정한 날이에요"),"이날 매장을 열었다면 <b>영업함</b>을 눌러 기록을 시작하세요.","영업함 · 기록하기",function(){sunOpen(y,m,d,true)},"휴무");
+    ask(m+"월 "+d+"일은 "+(isSun(curYM(),d)?"일요일 정기휴무예요":"휴무로 지정한 날이에요"),"이날 매장을 열었다면 <b>영업함</b>을 눌러 기록을 시작하세요.","영업함 · 기록하기",function(){sunOpen(y,m,d,true)},false);
     return}
   openDay(y,m,d)});
 function offClick(ev){
