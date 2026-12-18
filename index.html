@@ -93,11 +93,12 @@ td{border-bottom:1px solid var(--line);padding:9px 8px;text-align:center;height:
 .btn.s{background:var(--pri-bg);color:var(--pri);flex:0 0 auto;padding:14px 16px}
 .btn:disabled{opacity:.45}
 /* sheet */
-.dim{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:10;opacity:0;visibility:hidden;transition:opacity .25s ease,visibility 0s linear .25s}
+.dim{position:fixed;inset:0;background:transparent;z-index:10;opacity:0;visibility:hidden;transition:opacity .25s ease,visibility 0s linear .25s}
 .dim.on{opacity:1;visibility:visible;transition:opacity .25s ease,visibility 0s}
-.sheet{position:fixed;left:0;right:0;bottom:0;max-height:88vh;overflow:auto;background:var(--card);border-radius:20px 20px 0 0;z-index:11;transform:translateY(105%);transition:transform .25s ease-in,visibility 0s linear .25s;padding:8px 16px calc(16px + env(safe-area-inset-bottom,0px))}
+.sheet{position:fixed;left:0;right:0;bottom:0;max-height:88vh;overflow:auto;background:var(--card);border-radius:20px 20px 0 0;z-index:11;transform:translateY(105%);box-shadow:0 0 0 100vmax rgba(0,0,0,0);transition:transform .25s ease-in,box-shadow .25s ease,visibility 0s linear .25s;padding:8px 16px calc(16px + env(safe-area-inset-bottom,0px))}
 .sheet:not(.on){visibility:hidden}
-.sheet.on{transition:transform .25s ease-out,visibility 0s}.sheet.on{transform:none}
+/* 어두운 배경은 시트의 그림자로 그려요: 화면 전체를 덮는 고정 배경이 있으면 아이폰 사파리가 상단 상태바 색을 바꾸며 깜빡여요 */
+.sheet.on{transition:transform .25s ease-out,box-shadow .25s ease,visibility 0s}.sheet.on{transform:none;box-shadow:0 0 0 100vmax rgba(0,0,0,.45)}
 .sheet .in{max-width:520px;margin:0 auto}
 .grab{width:40px;height:4px;border-radius:2px;background:var(--line);margin:4px auto 12px}
 .sheet h3{margin:0 0 14px;font-size:17px}
