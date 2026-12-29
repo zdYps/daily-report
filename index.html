@@ -413,6 +413,133 @@ b.zero,.tile b.zero,.pair b.zero,.row.sum b.zero{color:#c3c6ce!important;font-we
 </div>
 <div class="toast" id="toast"></div>
 
+<style>
+.biob{width:100%;margin-top:14px;border:1.5px solid var(--pri);background:var(--pri-bg);color:var(--pri);border-radius:14px;padding:13px;font-size:15px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:8px}
+.biob[hidden],.biol[hidden],.bioo[hidden]{display:none!important}
+.biob:disabled{opacity:.55}
+.biol{border:none;background:transparent;color:var(--sub);font-size:13px;text-decoration:underline;padding:12px;margin-top:4px}
+.bioo{position:fixed;inset:0;z-index:60;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:24px;text-align:center}
+.bioo>div{width:100%;max-width:320px}
+.bioo svg{color:var(--pri)}
+.bioo h3{font-size:19px;font-weight:800;margin:14px 0 8px}
+.bioo p{font-size:14px;line-height:1.6;color:var(--sub);margin:0 0 6px}
+.bioo .be{color:var(--red);font-size:13px;font-weight:600;min-height:20px;margin:8px 0}
+.bioo .bp{width:100%;border:none;border-radius:14px;background:var(--pri);color:#fff;padding:15px;font-size:16px;font-weight:700}
+.bioo .bp:disabled{opacity:.6}
+</style>
+<script>var BIO_APP={key:"daily",name:"일마감보고서"};</script>
+<script>
+/* ---- 생체인식(Face ID · 지문)으로 PIN 자동 입력 ----
+   PIN은 이 기기에만 암호화해서 보관하고, 푸는 열쇠는 생체인식을 통과해야만 기기가 내줘요(패스키 PRF).
+   얼굴·지문 정보는 이 페이지로 넘어오지 않아요. */
+window.BIO=(function(){
+  var KEY="bio."+BIO_APP.key,ok=false,mode="",want=false,ctl=null,auto=false,used=false,H={},pend=null,offerPin="";
+  var ua=navigator.userAgent,ios=/iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1);
+  var NAME=ios?"Face ID":/Macintosh/.test(ua)?"Touch ID":"생체인식";
+  var ICON='<svg viewBox="0 0 24 24" width="SZ" height="SZ" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8V5.5A2.5 2.5 0 0 1 5.5 3H8M16 3h2.5A2.5 2.5 0 0 1 21 5.5V8M21 16v2.5a2.5 2.5 0 0 1-2.5 2.5H16M8 21H5.5A2.5 2.5 0 0 1 3 18.5V16M8.5 9v1.2M15.5 9v1.2M12 9v3.4h-.8M8.8 15.2c1.8 1.6 4.6 1.6 6.4 0"/></svg>';
+  function get(){try{return JSON.parse(localStorage.getItem(KEY)||"null")||{}}catch(e){return{}}}
+  function put(v){try{localStorage.setItem(KEY,JSON.stringify(v));return true}catch(e){return false}}
+  function b64(b){return btoa(String.fromCharCode.apply(null,new Uint8Array(b)))}
+  function unb(t){return Uint8Array.from(atob(t),function(c){return c.charCodeAt(0)})}
+  function rnd(n){return crypto.getRandomValues(new Uint8Array(n))}
+  function el(tag,cls,html){var e=document.createElement(tag);e.className=cls;if(html)e.innerHTML=html;if(tag==="button")e.type="button";return e}
+  var btn=el("button","biob",ICON.replace(/SZ/g,"20")+"<span></span>"),link=el("button","biol"),lk=document.querySelector("#lock .lk");
+  btn.id="bioBtn";link.id="bioLink";btn.hidden=link.hidden=true;btn.lastChild.textContent=NAME+"로 열기";lk.appendChild(btn);lk.appendChild(link);
+  var ov=el("div","bioo",'<div role="dialog" aria-modal="true" aria-labelledby="bioT">'+ICON.replace(/SZ/g,"64")+'<h3 id="bioT"></h3><p>PIN을 누르지 않고 바로 열 수 있어요.<br>여러 명이 함께 쓰는 기기에서는 켜지 마세요.</p><div class="be" id="bioE" role="alert"></div><button type="button" class="bp" id="bioOn"></button><button type="button" class="biol" id="bioNo">나중에</button></div>');
+  ov.hidden=true;document.body.appendChild(ov);
+  function q(i){return document.getElementById(i)}
+  function err(t){q("lkErr").textContent=t||""}
+  function msg(t){q("bioE").textContent=t||""}
+  function enrolled(){return!!get().ct}
+  function draw(){
+    var on=ok&&mode==="verify";
+    btn.hidden=!(on&&enrolled());link.hidden=!on;
+    link.textContent=enrolled()?NAME+" 끄기":want?"PIN을 입력하면 "+NAME+"를 켤 수 있어요":NAME+"로 열기 켜기";
+  }
+  function aes(bits){return crypto.subtle.importKey("raw",bits,"HKDF",false,["deriveKey"]).then(function(k){return crypto.subtle.deriveKey({name:"HKDF",hash:"SHA-256",salt:new Uint8Array(32),info:new TextEncoder().encode(KEY)},k,{name:"AES-GCM",length:256},false,["encrypt","decrypt"])})}
+  function prfOf(c){var x=c&&c.getClientExtensionResults&&c.getClientExtensionResults().prf;return x&&x.results&&x.results.first||null}
+  function ask(id,salt){
+    if(ctl)ctl.abort();ctl=new AbortController();
+    return navigator.credentials.get({signal:ctl.signal,publicKey:{challenge:rnd(32),rpId:location.hostname,timeout:60000,userVerification:"required",
+      allowCredentials:[{type:"public-key",id:unb(id),transports:["internal"]}],extensions:{prf:{eval:{first:unb(salt)}}}}})
+      .then(function(c){var p=prfOf(c);if(!p)throw{name:"NoPrf"};return p});
+  }
+  /* 등록된 기기에서 열기 */
+  function open(quiet){
+    var g=get();if(!g.ct||mode!=="verify")return;
+    btn.disabled=!quiet;if(!quiet)err("");
+    ask(g.id,g.salt).then(aes).then(function(k){return crypto.subtle.decrypt({name:"AES-GCM",iv:unb(g.iv)},k,unb(g.ct))}).then(function(b){
+      btn.disabled=false;if(mode!=="verify"||q("lock").hidden)return;
+      used=true;H.fill(new TextDecoder().decode(b));
+    }).catch(function(e){
+      btn.disabled=false;if(quiet||e&&e.name==="AbortError")return;
+      err(e&&e.name==="NotAllowedError"?"인식하지 못했어요. 다시 누르거나 PIN을 입력하세요":"이 기기의 "+NAME+" 등록을 읽지 못했어요. PIN을 입력하세요");
+    });
+  }
+  /* 처음 켜기 */
+  function offer(pin){offerPin=pin;pend=null;msg("");q("bioT").textContent="다음부터 "+NAME+"로 열까요?";q("bioOn").textContent=NAME+" 켜기";q("bioOn").disabled=false;ov.hidden=false}
+  function closeOffer(){ov.hidden=true;offerPin="";want=false;draw()}
+  function store(id,salt,bits){
+    var iv=rnd(12);
+    return aes(bits).then(function(k){return crypto.subtle.encrypt({name:"AES-GCM",iv:iv},k,new TextEncoder().encode(offerPin))}).then(function(ct){
+      var g=get();g.id=id;g.salt=salt;g.iv=b64(iv);g.ct=b64(ct);delete g.no;if(!put(g))throw{name:"Store"};
+      closeOffer();if(H.toast)H.toast("다음부터 "+NAME+"로 열 수 있어요");
+    });
+  }
+  q("bioOn").onclick=function(){
+    var g=get(),b=this;b.disabled=true;msg("");
+    if(!pend&&g.id&&g.salt)pend={id:g.id,salt:g.salt,old:true};   /* PIN만 바뀐 경우: 있던 등록을 다시 써요 */
+    var job;
+    if(pend){var p=pend;job=ask(p.id,p.salt).then(function(r){return store(p.id,p.salt,r)})}
+    else{
+      if(!g.uid){g.uid=b64(rnd(16));put(g)}
+      var salt=b64(rnd(32));
+      job=navigator.credentials.create({publicKey:{challenge:rnd(32),rp:{id:location.hostname,name:BIO_APP.name},user:{id:unb(g.uid),name:BIO_APP.name,displayName:BIO_APP.name},
+        pubKeyCredParams:[{type:"public-key",alg:-7},{type:"public-key",alg:-257}],timeout:60000,attestation:"none",
+        authenticatorSelection:{authenticatorAttachment:"platform",residentKey:"required",requireResidentKey:true,userVerification:"required"},
+        extensions:{prf:{eval:{first:unb(salt)}}}}}).then(function(c){
+          var x=c.getClientExtensionResults().prf,r=prfOf(c),id=b64(c.rawId);
+          if(r)return store(id,salt,r);
+          if(!x||!x.enabled)throw{name:"NoPrf"};
+          pend={id:id,salt:salt};return ask(id,salt).then(function(r2){return store(id,salt,r2)});
+        });
+    }
+    job.catch(function(e){
+      b.disabled=false;var n=e&&e.name;
+      if(n==="NoPrf"||n==="NotSupportedError"){var v=get();v.bad=1;put(v);ok=false;b.hidden=true;q("bioNo").textContent="닫기";msg("이 기기에서는 "+NAME+"로 열기를 쓸 수 없어요. PIN으로 열어주세요.");return}
+      if(pend&&pend.old){pend=null;var w=get();delete w.id;delete w.salt;put(w);msg("한 번 더 눌러주세요");return}
+      msg(pend?"거의 다 됐어요. 한 번 더 눌러주세요":"켜지 못했어요. 다시 눌러주세요");
+    });
+  };
+  q("bioNo").onclick=function(){if(ctl)ctl.abort();var g=get();g.no=1;put(g);closeOffer()};
+  btn.onclick=function(){open(false)};
+  link.onclick=function(){
+    if(enrolled()){if(ctl)ctl.abort();clear();var g=get();g.no=1;put(g);err("")}
+    else want=!want;
+    draw();
+  };
+  function clear(){var g=get();delete g.ct;delete g.iv;put(g)}
+  function tryAuto(){if(ok&&!auto&&mode==="verify"&&enrolled()&&!document.hidden){auto=true;open(true)}}
+  document.addEventListener("visibilitychange",tryAuto);
+  if(window.isSecureContext&&window.PublicKeyCredential&&PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable&&!get().bad)
+    PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().then(function(a){
+      if(!a)return false;
+      return PublicKeyCredential.getClientCapabilities?PublicKeyCredential.getClientCapabilities().then(function(c){return c["extension:prf"]!==false},function(){return true}):true;
+    }).then(function(a){ok=a;draw();tryAuto()},function(){});
+  return{
+    init:function(h){H=h},
+    mode:function(m){mode=m;draw();tryAuto()},
+    /* PIN이 맞았을 때 */
+    ok:function(p){var g=get();used=false;if(ctl)ctl.abort();if(ok&&!g.ct&&(want||!g.no))offer(p)},
+    /* PIN이 틀렸을 때: 생체인식으로 넣은 PIN이면 다른 기기에서 PIN이 바뀐 것 */
+    wrong:function(){if(!used)return false;used=false;clear();want=true;draw();return true},
+    /* 연결 오류 등으로 확인하지 못했을 때 */
+    skip:function(){used=false},
+    /* 이 기기에서 PIN을 바꿨을 때 */
+    changed:function(){if(enrolled()){clear();var g=get();delete g.no;put(g)}}
+  };
+})();
+</script>
 <script src="config.js"></script>
 <script>
 /* ---- 구글 스프레드시트(Apps Script) 연결 ---- */
@@ -1014,25 +1141,25 @@ function lkShake(){var d=$("lkDots");d.classList.remove("shake");void d.offsetWi
 function sha(t){return crypto.subtle.digest("SHA-256",new TextEncoder().encode(t)).then(function(b){return Array.from(new Uint8Array(b)).map(function(x){return(x<16?"0":"")+x.toString(16)}).join("")})}
 function rnd(){var a=new Uint8Array(8);crypto.getRandomValues(a);return Array.from(a).map(function(x){return(x<16?"0":"")+x.toString(16)}).join("")}
 function lkMode(m){
-  PIN.mode=m;PIN.buf="";lkDots();lkErr("");
+  PIN.mode=m;PIN.buf="";lkDots();lkErr("");BIO.mode(m);
   var t={verify:"PIN 4자리를 입력하세요",setup:"사용할 PIN 4자리를 정해주세요",confirm:"한 번 더 입력하세요",cur:"현재 PIN을 입력하세요",new1:"새 PIN 4자리를 입력하세요",new2:"새 PIN을 한 번 더 입력하세요"}[m];
   lkMsg(t);
   $("lkPad").querySelector('[data-k="c"]').style.visibility=(m==="cur"||m==="new1"||m==="new2")?"visible":"hidden";
 }
-function rememberArt(){if(window.GAS)return;try{var h=PIN.doc&&PIN.doc.h;if(h)localStorage.setItem("ilm.art.unlock",JSON.stringify({h:h,until:Date.now()+12*3600*1000}))}catch(e){}}
+/* 열 때마다 PIN을 물어요. 예전에 저장해 둔 '12시간 기억' 값은 지워요 */
+function rememberArt(){try{localStorage.removeItem("ilm.art.unlock")}catch(e){}}
+rememberArt();
 function pinStart(done){
   PIN.done=done;
   if(window.GAS){PIN.doc={gas:1};lkMode("verify");return}
   db.doc("config/pin").get().then(function(snap){
     PIN.doc=snap.exists?snap.data():null;
-    /* Claude 아티팩트에서는 이 기기에서 PIN을 맞힌 뒤 12시간 동안 다시 묻지 않아요 (PIN이 바뀌면 다시 물어요) */
-    if(!window.GAS&&PIN.doc&&PIN.doc.h){try{var r=JSON.parse(localStorage.getItem("ilm.art.unlock")||"null");if(r&&r.h===PIN.doc.h&&r.until>Date.now()){unlock();return}}catch(e){}}
     lkMode(PIN.doc&&PIN.doc.h?"verify":"setup");
   },function(){lkMsg("PIN 정보를 불러오지 못했어요. 새로고침해 주세요.")});
 }
 function unlock(){$("lock").hidden=true;rememberArt();if(PIN.done){var f=PIN.done;PIN.done=null;f()}}
 function savePin(p,msg){
-  if(window.GAS)return window.GAS.changePin(p).then(function(){toast(msg)});
+  if(window.GAS)return window.GAS.changePin(p).then(function(){BIO.changed();toast(msg)});
   var salt=rnd();
   return sha(salt+p).then(function(h){return db.doc("config/pin").set({h:h,s:salt,ts:Date.now()}).then(function(){PIN.doc={h:h,s:salt};rememberArt();toast(msg)})});
 }
@@ -1042,8 +1169,9 @@ function pinEnter(){
     if(Date.now()<PIN.until){lkErr("잠시 후 다시 시도하세요");PIN.buf="";lkDots();return}
     var chk=window.GAS?window.GAS.quick(p).then(function(ok){if(ok){window.GAS.refresh();return true}return window.GAS.boot(p)}).then(function(){return true},function(e){if(e.code==="pin")return false;if(e.code==="locked")lkErr("여러 번 틀려서 10분 동안 잠겼어요");else lkErr("연결하지 못했어요. 인터넷을 확인해 주세요");PIN.buf="";lkDots();return null}):sha(PIN.doc.s+p).then(function(h){return h===PIN.doc.h});
     chk.then(function(ok){
-      if(ok===null)return;
-      if(ok){PIN.fails=0;if(m==="verify")unlock();else lkMode("new1")}
+      if(ok===null){BIO.skip();return}
+      if(ok){PIN.fails=0;if(m==="verify"){unlock();BIO.ok(p)}else lkMode("new1")}
+      else if(BIO.wrong()){lkShake();PIN.buf="";lkDots();lkErr("PIN이 바뀌었어요. 새 PIN을 입력하세요")}
       else{PIN.fails++;lkShake();PIN.buf="";lkDots();
         if(PIN.fails>=5){PIN.until=Date.now()+30000;PIN.fails=0;lkErr("5번 틀려서 30초 후에 다시 입력할 수 있어요")}else lkErr("PIN이 맞지 않아요")}
     });
@@ -1056,7 +1184,7 @@ function pinEnter(){
 $("lkPad").addEventListener("click",function(ev){
   var b=ev.target.closest("button");if(!b||!PIN.mode)return;var k=b.dataset.k;
   if(k==="b"){PIN.buf=PIN.buf.slice(0,-1);lkDots();return}
-  if(k==="c"){$("lock").hidden=true;PIN.mode="";return}
+  if(k==="c"){$("lock").hidden=true;PIN.mode="";BIO.mode("");return}
   if(PIN.buf.length>=4)return;
   PIN.buf+=k;lkDots();lkErr("");
   if(PIN.buf.length===4)setTimeout(pinEnter,120);
@@ -1066,6 +1194,7 @@ document.addEventListener("keydown",function(ev){
   if(/^[0-9]$/.test(ev.key)){var b=$("lkPad").querySelector('[data-k="'+ev.key+'"]');if(b)b.click()}
   else if(ev.key==="Backspace"){$("lkPad").querySelector('[data-k="b"]').click()}
 });
+BIO.init({toast:toast,fill:function(p){if(PIN.mode!=="verify")return;PIN.buf=p;lkDots();lkErr("");pinEnter()}});
 function changePin(){if(!PIN.doc){toast("PIN 정보를 불러오지 못했어요");return}$("lock").hidden=false;lkMode("cur")}
 
 /* ---- 시작 ---- */
