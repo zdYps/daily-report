@@ -10,6 +10,23 @@
 <meta name="robots" content="noindex, nofollow, noarchive">
 <meta name="googlebot" content="noindex, nofollow">
 <title>일마감보고서</title>
+<meta name="theme-color" content="#f4f5f8">
+<script>
+/* 다크 모드: 직접 켜고 끈 적이 없으면 휴대폰 설정을 따라가요. 그리기 전에 먼저 적용해 깜빡임을 막아요 */
+(function(){
+  var R=document.documentElement,K="ilm.theme",mq=matchMedia("(prefers-color-scheme:dark)"),pick="";
+  function saved(){try{var v=localStorage.getItem(K);return v==="dark"||v==="light"?v:""}catch(e){return pick}}
+  function isDark(){var t=R.getAttribute("data-theme");return t?t==="dark":mq.matches}
+  function sync(){
+    var want=pick||saved();if(want&&R.getAttribute("data-theme")!==want)R.setAttribute("data-theme",want);
+    var d=isDark(),c=document.querySelector("meta[name=theme-color]"),b=document.getElementById("darkBtn");
+    if(c)c.content=d?"#15161b":"#f4f5f8";if(b)b.setAttribute("aria-checked",d?"true":"false");
+  }
+  window.darkMode={sync:sync,toggle:function(){pick=isDark()?"light":"dark";try{localStorage.setItem(K,pick)}catch(e){}sync()}};
+  sync();new MutationObserver(sync).observe(R,{attributes:true,attributeFilter:["data-theme"]});
+  if(mq.addEventListener)mq.addEventListener("change",sync);
+})();
+</script>
 <meta name="claude:search" content="휴대폰 매장의 일일 마감 보고서. 달력에서 날짜를 눌러 신규·기변·유선 개통 건과 마진을 입력하면 당일 합계와 당월 누적이 자동으로 계산됩니다. 당일 소진 기기목록과 보고서 텍스트 복사를 지원하는 모바일용 일마감 기록장입니다.">
 <style>
 :root{--bg:#f4f5f8;--card:#fff;--text:#1d1d24;--sub:#6b6f7b;--line:#e3e5ec;--pri:#3617ce;--pri-bg:#eeebfd;--red:#e5383b;--blue:#2f6fe4;--ok:#0f8a4f;--ok-bg:#e5f6ed;--warm:#fff6e2;--warm-t:#8a5a00}
@@ -342,6 +359,17 @@ body.kb .sheet.on{left:0;right:0;background:var(--card);border-color:transparent
 button.biob{border-radius:999px}.bioo .bp.bp{border-radius:999px}
 .fbar:has([data-f=done].on){--i:1}.fbar:has([data-f=cancel].on){--i:2}.fbar:has([data-f=dev].on){--i:3}
 .head:has(.qbar.on)>:not(.qbar):not(:has(.qbar)),.hbtns:has(.qbar.on)>:not(.qbar){opacity:0;pointer-events:none}
+/* 제목을 누르면 나오는 다크 모드 말풍선 */
+.ttlw{position:relative;flex:none}.head h1{white-space:nowrap}.head h1 button{font:inherit;letter-spacing:inherit;color:inherit;background:none;border:none;padding:6px 4px;margin:-6px -4px;border-radius:10px}
+.darkpop{position:absolute;left:-4px;top:calc(100% + 11px);z-index:9;padding:4px 10px;border-radius:18px;background:var(--card);border:1px solid var(--line);box-shadow:0 8px 28px rgba(18,14,44,.24);white-space:nowrap;opacity:0;visibility:hidden;transform:translateY(-6px) scale(.96);transform-origin:40px 0;transition:opacity .16s,transform .2s cubic-bezier(.3,1.3,.5,1),visibility 0s .2s}
+.darkpop::before{content:'';position:absolute;left:36px;top:-6px;width:10px;height:10px;background:var(--card);border:1px solid var(--line);border-right:none;border-bottom:none;border-top-left-radius:3px;transform:rotate(45deg)}
+.darkpop.on{opacity:1;visibility:visible;transform:none;transition:opacity .16s,transform .2s cubic-bezier(.3,1.3,.5,1),visibility 0s}
+.darkb span{font-size:14px;font-weight:600;color:var(--text);margin-right:6px}.head .store{margin-left:auto;min-width:0}
+.darkb{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:0 4px;border:none;background:transparent;color:var(--sub)}
+.darkb i{position:relative;width:40px;height:24px;border-radius:999px;background:color-mix(in srgb,var(--sub) 32%,transparent);transition:background .2s}
+.darkb i::after{content:'';position:absolute;left:2px;top:2px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .22s cubic-bezier(.3,1.3,.5,1)}
+.darkb[aria-checked=true]{color:var(--pri)}.darkb[aria-checked=true] i{background:var(--pri)}.darkb[aria-checked=true] i::after{transform:translateX(16px)}
+.darkb[aria-checked=true] svg{fill:currentColor}
 </style>
 </head>
 <body>
@@ -360,7 +388,7 @@ button.biob{border-radius:999px}.bioo .bp.bp{border-radius:999px}
   </div>
 </div>
 <div class="wrap">
-  <div class="head" id="appHead"><h1>일마감보고서</h1><button class="store" id="storeBtn">매장명 입력 ✎</button></div>
+  <div class="head" id="appHead"><div class="ttlw" id="ttlW"><h1><button type="button" id="ttlBtn" aria-expanded="false" aria-controls="darkPop">일마감보고서</button></h1><div class="darkpop" id="darkPop"><button class="darkb" id="darkBtn" type="button" role="switch" aria-checked="false" aria-label="다크 모드"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7z"/></svg><span>다크 모드</span><i></i></button></div></div><button class="store" id="storeBtn">매장명 입력 ✎</button></div>
   <div class="note" id="status" style="display:none"></div>
 
   <!-- 화면 1: 달력 -->
@@ -1121,6 +1149,13 @@ $("ent").addEventListener("click",function(ev){
 
 /* ---- 매장명 ---- */
 function renderStore(){var b=$("storeBtn");b.textContent=storeName?storeName:"매장명 입력 ✎";b.classList.toggle("has",!!storeName)}
+$("darkBtn").onclick=function(){window.darkMode.toggle()};
+/* 제목을 누르면 말풍선을 열고, 다시 누르거나 바깥을 누르면 닫아요 */
+function darkPop(on){$("darkPop").classList.toggle("on",on);$("ttlBtn").setAttribute("aria-expanded",on?"true":"false")}
+$("ttlBtn").onclick=function(){darkPop(!$("darkPop").classList.contains("on"))};
+document.addEventListener("click",function(ev){if(!$("ttlW").contains(ev.target))darkPop(false)},true);
+document.addEventListener("keydown",function(ev){if(ev.key==="Escape")darkPop(false)});
+window.darkMode.sync();
 $("storeBtn").onclick=function(){if(!db||readOnly)return;$("storeIn").value=storeName;$("dim2").classList.add("on");$("sheet2").classList.add("on")};
 function closeStore(){$("dim2").classList.remove("on");$("sheet2").classList.remove("on")}
 $("pinBtn").onclick=function(){closeStore();changePin()};
